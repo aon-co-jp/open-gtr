@@ -40,6 +40,20 @@
 <tr><td>12〜16GB</td><td>32GB</td><td>14B前後</td><td>◎</td><td>△ 短い動画 / short</td></tr>
 <tr><td>24GB+</td><td>64GB</td><td>30B前後</td><td>◎</td><td>○</td></tr>
 </table></div>
+<p>言語・フレームワークと画像・動画 AI の一覧 / Languages, frameworks, image and video AI</p>
+<div style="overflow-x:auto"><table border="1" cellpadding="4" style="border-collapse:collapse">
+<tr><th>内容 / What</th><th>システムメモリー<br>System RAM</th><th>VRAM (GPU)</th></tr>
+<tr><td>WEBサイト / Web (HTML, CSS, JavaScript, TypeScript)</td><td>8GB+</td><td>不要 / none</td></tr>
+<tr><td>Ruby + Ruby on Rails</td><td>8GB+</td><td>不要 / none</td></tr>
+<tr><td>PHP + Laravel</td><td>8GB+</td><td>不要 / none</td></tr>
+<tr><td>Python + FastAPI</td><td>8GB+</td><td>不要 / none</td></tr>
+<tr><td>Rust + Poem</td><td>8GB+(16GB 推奨 / advised)</td><td>不要 / none</td></tr>
+<tr><td>スマホ / Mobile (Kotlin, Swift, Flutter, React Native, Tauri)</td><td>16GB+(iOS は Mac / needs a Mac)</td><td>不要 / none</td></tr>
+<tr><td>画像処理(変換・サイズ変更)/ Image editing, no AI</td><td>4GB+</td><td>不要 / none</td></tr>
+<tr><td>画像生成 AI / Image AI (mold: SD 1.5, SDXL, FLUX)</td><td>16GB+</td><td>6GB+(8〜12GB 推奨 / advised)</td></tr>
+<tr><td>動画生成 AI / Video AI (mold: LTX-Video)</td><td>32GB+</td><td>12GB+(24GB 推奨 / advised)</td></tr>
+</table></div>
+<p>開発そのものに GPU は不要です。ローカル AI にコードを手伝わせる場合は、上の表の VRAM が目安です。<br>Development itself needs no GPU; for local AI coding help, see the VRAM rows above.</p>
 <p>目安です。実測ではありません。開発ツール(PHP、Python、Rust など)は別に入れます。GPU が小さくても開発はでき、変わるのは AI の手伝いの質と速さです。<br>
 Rough estimates, not measurements. Install the development tools separately. A small GPU does not stop development; it limits how good and fast the AI help is.</p>
 </details>

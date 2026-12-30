@@ -86,3 +86,29 @@ The core is native Rust. `npm/` is the install wrapper and `sdk/typescript/` cal
 - 利用者は [Releases](https://github.com/aon-co-jp/open-gtr/releases/latest) からダウンロードし、自分の PC の Ollama で動かす。サーバーで LLM は動かさない。
 - 公開サイトは案内ページだけ(`gtr page`)。クラウドのモデル(有料)はコードに残すが、API キーを設定しない限り無効。
 - `v*` タグを push すると GitHub Actions が Windows・Linux・macOS(Apple シリコン)版を公開する。
+
+## この PC でできることの予測 / What can my PC do?
+画面(`gtr web` と案内ページ)の「この PC でできることの予測」で、VRAM とシステムメモリーを選ぶと表示する。`gtr web` では自動検出もできる。すべて目安で、実測ではない。
+Pick VRAM and system RAM in the page (`gtr web` can detect them). Rough estimates, not measurements.
+
+| VRAM | システムメモリー / RAM | 文章 / Text | 画像 / Image | 動画 / Video |
+|---|---|---|---|---|
+| GPUなし | 8GB+ | 0.8〜4B(遅い) | 非常に遅い | × |
+| 2GB | 8GB+ | 0.8B | 実用外 | × |
+| 4GB | 8〜16GB | 4B | 遅い | × |
+| 6GB | 16GB | 4〜7B | 小さい画像 | ほぼ無理 |
+| 8GB | 16GB | 7〜9B | 可能 | 短く低画質 |
+| 12〜16GB | 32GB | 14B 前後 | 快適 | 短い動画 |
+| 24GB+ | 64GB | 30B 前後 | 快適 | 可能 |
+
+| 内容 / What | システムメモリー / RAM | VRAM |
+|---|---|---|
+| WEBサイト / Web (HTML, CSS, JavaScript, TypeScript) | 8GB+ | 不要 / none |
+| Ruby + Ruby on Rails | 8GB+ | 不要 / none |
+| PHP + Laravel | 8GB+ | 不要 / none |
+| Python + FastAPI | 8GB+ | 不要 / none |
+| Rust + Poem | 8GB+(16GB 推奨 / advised) | 不要 / none |
+| スマホ / Mobile (Kotlin, Swift, Flutter, React Native, Tauri) | 16GB+(iOS は Mac / needs a Mac) | 不要 / none |
+| 画像処理(変換・サイズ変更)/ Image editing, no AI | 4GB+ | 不要 / none |
+| 画像生成 AI / Image AI (mold: SD 1.5, SDXL, FLUX) | 16GB+ | 6GB+(8〜12GB 推奨 / advised) |
+| 動画生成 AI / Video AI (mold: LTX-Video) | 32GB+ | 12GB+(24GB 推奨 / advised) |
