@@ -11,6 +11,8 @@
 <input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6桁のコード / 6 digit code">
 <button id="enter">ログイン / Log in</button>
 </details>
+<label id="cloudbox" hidden>モデル / Model(Claude は有料・入力は Anthropic に送られます)
+<select id="model_ai"><option value="">ローカル / Local</option></select></label>
 <h2>チャット / Chat</h2>
 <pre id="log"></pre>
 <textarea id="msg" rows="3" placeholder="メッセージ / message"></textarea>
@@ -51,7 +53,7 @@ async function call(method, body) {
   } catch (e) { $('out').textContent = String(e); }
 }
 $('send').onclick = () => call('RequestCode', {email: $('email').value});
-$('enter').onclick = () => call('VerifyCode', {email: $('email').value, code: $('code').value});
+$('enter').onclick = async () => { await call('VerifyCode', {email: $('email').value, code: $('code').value}); cloudModels(); };
 async function ask(method, body, out) {
   out.textContent = '...';
   try {
@@ -69,15 +71,15 @@ $('chat').onclick = async () => {
   if (!message) return;
   const wait = document.createElement('div');
   $('log').append(wait);
-  const j = await ask('Chat', {message, history: history_}, wait);
+  const j = await ask('Chat', {message, history: history_, model: $('model_ai').value}, wait);
   if (!j) return;
-  wait.textContent = '> ' + message + '\n' + j.reply + '\n';
+  wait.textContent = '> ' + message + '\n' + j.reply + '\n' + (j.cost ? j.cost + '\n' : '');
   history_.push({role: 'user', content: message}, {role: 'assistant', content: j.reply});
   $('msg').value = '';
 };
 $('tr').onclick = async () => {
-  const j = await ask('Translate', {text: $('src').value, target_lang: $('lang').value}, $('trout'));
-  if (j) $('trout').textContent = j.translation + '\n\n' + j.disclosure;
+  const j = await ask('Translate', {text: $('src').value, target_lang: $('lang').value, model: $('model_ai').value}, $('trout'));
+  if (j) $('trout').textContent = j.translation + '\n\n' + j.disclosure + (j.cost ? '\n' + j.cost : '');
 };
 $('search').onclick = async () => {
   const j = await ask('Search', {q: $('q').value}, $('hits'));
@@ -91,6 +93,17 @@ $('search').onclick = async () => {
   }
   if (!$('hits').childElementCount) $('hits').textContent = '0件 / no results';
 };
+async function cloudModels() {
+  try {
+    const r = await fetch('open_gtr.Gtr/CloudModels', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'});
+    if (!r.ok) return;
+    const {models} = await r.json();
+    $('model_ai').length = 1;
+    for (const m of models) $('model_ai').add(new Option(m.label + ' ($' + m.input + ' / $' + m.output + ' per 1M)', m.id));
+    $('cloudbox').hidden = models.length === 0;
+  } catch (e) {}
+}
+cloudModels();
 $('doc').onclick = () => call('Doctor', {});
 $('run').onclick = () => {
   const args = [$('cmd').value, $('a').value, $('b').value].filter(Boolean);

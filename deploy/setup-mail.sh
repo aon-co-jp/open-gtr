@@ -18,4 +18,10 @@ GTR_LOGIN_EMAILS=$mail
 GTR_MAIL_FROM=$mail
 GTR_SMTP_URL=smtps://$user:$pass@smtp.gmail.com
 END
+printf 'Claude API key, Enter to skip / Claude の API キー(使わなければ Enter): '
+stty -echo
+read -r key
+stty echo; echo
+case "$key" in *[!A-Za-z0-9_-]*) echo "bad key, not saved / 保存しません"; key= ;; esac
+[ -z "$key" ] || printf 'ANTHROPIC_API_KEY=%s\nGTR_CLAUDE_DAILY_USD=2\n' "$key" >> /etc/open-gtr.env
 echo "wrote /etc/open-gtr.env"

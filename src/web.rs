@@ -226,6 +226,9 @@ async fn assist(UrlPath(method): UrlPath<String>, headers: &HeaderMap, site: Dat
     if let Err(r) = guard(headers, &site, "application/json") {
         return r;
     }
+    if method == "CloudModels" {
+        return reply(StatusCode::OK, json!({ "models": crate::claude::available() }));
+    }
     if !matches!(method.as_str(), "Chat" | "Translate" | "Search") {
         return fail(StatusCode::NOT_FOUND, "not_found", "no such method".into());
     }
@@ -276,13 +279,16 @@ async fn upload(headers: &HeaderMap, site: Data<&Arc<Site>>, body: poem::Body) -
 /// The aruaru-llm compatible API. Only `gtr api` has it, and it is for programs on this PC:
 /// never put a reverse proxy in front of it. (`gtr api`)
 #[handler]
-async fn llm(UrlPath(method): UrlPath<String>, headers: &HeaderMap, port: Data<&u16>, Json(request): Json<Value>) -> Response {
+async fn llm(UrlPath(method): UrlPath<String>, headers: &HeaderMap, port: Data<&u16>, Json(mut request): Json<Value>) -> Response {
     let proxied = ["x-forwarded-for", "x-forwarded-host", "forwarded", "x-real-ip"].iter().any(|h| headers.contains_key(*h));
     if proxied {
         return fail(StatusCode::FORBIDDEN, "permission_denied", "local programs only".into());
     }
     if let Err(response) = check(headers, *port.0) {
         return response;
+    }
+    if let Some(fields) = request.as_object_mut() {
+        fields.remove("model");
     }
     answer(method, request).await
 }
