@@ -1,0 +1,14 @@
+[Unit]
+Description=open-gtr download guide page (behind a reverse proxy)
+After=network.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/local/bin/gtr page 8199
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

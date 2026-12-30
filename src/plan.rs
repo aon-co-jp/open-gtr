@@ -20,6 +20,7 @@ pub const HELP: &str = "gtr - local coding agent and media tools
   gtr bench                                    CPU tensor speed (candle plugin)
   gtr goose [goose args]                       Goose agent (configure it yourself)
   gtr web [port]                               local web UI on 127.0.0.1 (default 8199)
+  gtr page [PORT]                              download guide page only (default 8199)
   gtr api [PORT]                               local LLM API for other programs (default 4600)
   gtr models [install|add ...]                 recommended local LLMs";
 
@@ -41,6 +42,7 @@ pub enum Action {
     Doctor,
     Web { port: u16 },
     Api { port: u16 },
+    Page { port: u16 },
     Models { args: Vec<String> },
     Check,
     Fit { params_b: f64, vram: f64, ram: f64, quant: String },
@@ -189,6 +191,8 @@ pub fn plan(args: &[String]) -> Result<Action, String> {
                 quant: quant.first().copied().unwrap_or("Q4_K_M").to_string(),
             })
         }
+        ("page", []) => Ok(Action::Page { port: 8199 }),
+        ("page", [port]) => port.parse().map(|port| Action::Page { port }).map_err(|_| "bad port".to_string()),
         ("api", []) => Ok(Action::Api { port: 4600 }),
         ("api", [port]) => port.parse().map(|port| Action::Api { port }).map_err(|_| "bad port".to_string()),
         ("models", rest) => Ok(Action::Models { args: rest.iter().map(|s| s.to_string()).collect() }),

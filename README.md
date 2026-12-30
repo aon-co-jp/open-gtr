@@ -81,3 +81,8 @@ The core is native Rust. `npm/` is the install wrapper and `sdk/typescript/` cal
 - `gtr models`: おすすめのローカル LLM の一覧・導入(`--download-ok`)・GGUF の登録。
 - ほかに Runtime・Classify・Ocr(tesseract が必要)・SearchRaw・KnowledgeSearch(`GTR_KNOWLEDGE` の jsonl)・QwenSelect・QwenInstall(`GTR_ALLOW_DOWNLOAD=1` のときだけ)・ChatProvidersCompletePriority。aruaru-llm と同じ 4600 番なので、呼び出し側は aruaru-llm を止めて `gtr api` を起動すれば切り替わる。
 - 実際のモデルとメールサーバーでの動作は未確認。
+
+## 配布(2026-12-31)
+- 利用者は [Releases](https://github.com/aon-co-jp/open-gtr/releases/latest) からダウンロードし、自分の PC の Ollama で動かす。サーバーで LLM は動かさない。
+- 公開サイトは案内ページだけ(`gtr page`)。クラウドのモデル(有料)はコードに残すが、API キーを設定しない限り無効。
+- `v*` タグを push すると GitHub Actions が Windows・Linux・macOS(Apple シリコン)版を公開する。

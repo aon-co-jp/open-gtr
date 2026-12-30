@@ -315,6 +315,17 @@ pub fn serve_llm(port: u16) -> Result<(), String> {
     start(app, port)
 }
 
+#[handler]
+fn guide() -> poem::web::Html<&'static str> {
+    poem::web::Html(include_str!("guide.html"))
+}
+
+/// The public download guide. No forms, no model, no API, so it needs no login.
+pub fn serve_page(port: u16) -> Result<(), String> {
+    println!("guide page on http://127.0.0.1:{port}/  (Ctrl+C to stop)");
+    start(Route::new().at("/", get(guide)).at("/healthz", get(healthz)), port)
+}
+
 pub fn serve(port: u16) -> Result<(), String> {
     let env = |name| std::env::var(name).unwrap_or_default();
     let public_hosts: Vec<String> = env("GTR_PUBLIC_HOSTS").split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect();

@@ -11,15 +11,14 @@ systemctl is-active --quiet open-web-server || { echo "open-web-server is not ru
 
 [ -f /usr/local/bin/gtr ] && cp /usr/local/bin/gtr /usr/local/bin/gtr.prev
 install -m 755 gtr /usr/local/bin/gtr
-install -m 644 gtr-web.service /etc/systemd/system/gtr-web.service
-[ -f /etc/open-gtr.env ] || sh setup-mail.sh
+install -m 644 gtr-page.service /etc/systemd/system/gtr-page.service
 systemctl daemon-reload
-systemctl enable --quiet gtr-web
-systemctl restart gtr-web
+systemctl enable --quiet gtr-page
+systemctl restart gtr-page
 sleep 3
 if ! curl -fsS -o /dev/null -H 'Host: easy-web.tokyo' http://127.0.0.1:8199/; then
-  echo "gtr-web did not answer"; journalctl -u gtr-web -n 20 --no-pager
-  if [ -f /usr/local/bin/gtr.prev ]; then cp /usr/local/bin/gtr.prev /usr/local/bin/gtr; systemctl restart gtr-web; fi
+  echo "gtr-page did not answer"; journalctl -u gtr-page -n 20 --no-pager
+  if [ -f /usr/local/bin/gtr.prev ]; then cp /usr/local/bin/gtr.prev /usr/local/bin/gtr; systemctl restart gtr-page; fi
   exit 1
 fi
 

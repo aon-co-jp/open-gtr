@@ -7,5 +7,5 @@ work=$(mktemp -d)
 git clone --depth 1 https://github.com/aon-co-jp/open-gtr "$work/open-gtr"
 CARGO_TARGET_DIR="$HOME/.cache/open-gtr-target" cargo build --release --locked --manifest-path "$work/open-gtr/Cargo.toml"
 cp "$HOME/.cache/open-gtr-target/release/gtr" "$here/gtr"
-cp "$work/open-gtr/deploy/gtr-web.service" "$work/open-gtr/deploy/setup-mail.sh" "$work/open-gtr/deploy/install-vps.sh" "$work/open-gtr/deploy/route.py" "$here/"
+cp "$work/open-gtr/deploy/gtr-page.service" "$work/open-gtr/deploy/install-vps.sh" "$work/open-gtr/deploy/route.py" "$here/"
 echo "built: $here/gtr"

@@ -34,6 +34,7 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("plugin candle {}", plugins::LIST_CANDLE);
         }
         plan::Action::Web { port } => web::serve(port)?,
+        plan::Action::Page { port } => web::serve_page(port)?,
         plan::Action::Api { port } => web::serve_llm(port)?,
         plan::Action::Models { args } => llm::command(&args)?,
         plan::Action::Fit { params_b, vram, ram, quant } => print!("{}", plugins::fit(params_b, vram, ram, &quant)?),
