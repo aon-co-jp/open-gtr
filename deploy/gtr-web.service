@@ -1,0 +1,17 @@
+[Unit]
+Description=open-gtr web page (behind a reverse proxy, login by email)
+After=network.target
+
+[Service]
+EnvironmentFile=/etc/open-gtr.env
+WorkingDirectory=/var/lib/open-gtr
+StateDirectory=open-gtr
+DynamicUser=yes
+ExecStart=/usr/local/bin/gtr web 8199
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
