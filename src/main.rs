@@ -34,6 +34,10 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("plugin candle {}", plugins::LIST_CANDLE);
         }
         plan::Action::Web { port } => web::serve(port)?,
+        plan::Action::Start => {
+            open_browser_soon("http://127.0.0.1:8199/");
+            web::serve(8199)?
+        }
         plan::Action::Page { port } => web::serve_page(port)?,
         plan::Action::Api { port } => web::serve_llm(port)?,
         plan::Action::Models { args } => llm::command(&args)?,
@@ -61,6 +65,21 @@ fn run(args: &[String]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Waits for the server to listen. Failure is harmless: the address is printed too.
+fn open_browser_soon(url: &'static str) {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        let (program, first): (&str, &[&str]) = if cfg!(windows) {
+            ("cmd", &["/C", "start", ""])
+        } else if cfg!(target_os = "macos") {
+            ("open", &[])
+        } else {
+            ("xdg-open", &[])
+        };
+        let _ = Command::new(program).args(first).arg(url).status();
+    });
 }
 
 fn doctor() -> Vec<String> {

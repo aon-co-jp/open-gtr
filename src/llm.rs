@@ -37,7 +37,30 @@ pub fn select(model: &str) {
 }
 
 pub fn chat_model() -> String {
-    SELECTED.lock().ok().and_then(|s| s.clone()).unwrap_or_else(|| setting("GTR_LLM_MODEL", "qwen3.5:9b"))
+    if let Some(model) = SELECTED.lock().ok().and_then(|s| s.clone()) {
+        return model;
+    }
+    let set = setting("GTR_LLM_MODEL", "");
+    if !set.is_empty() {
+        return set;
+    }
+    pick_installed(&installed()).unwrap_or_else(|| DEFAULT_MODEL.to_string())
+}
+
+const DEFAULT_MODEL: &str = "qwen3.5:9b";
+
+/// Model names the local server has. Empty when it does not answer.
+fn installed() -> Vec<String> {
+    let url = format!("{}/models", setting("GTR_LLM_URL", "http://127.0.0.1:11434/v1"));
+    let Ok(response) = ureq::get(&url).timeout(Duration::from_secs(5)).call() else { return vec![] };
+    let Ok(answer) = response.into_json::<Value>() else { return vec![] };
+    answer["data"].as_array().map(|a| a.iter().filter_map(|m| m["id"].as_str().map(str::to_string)).collect()).unwrap_or_default()
+}
+
+/// The default model when installed, else the first one that can chat.
+fn pick_installed(models: &[String]) -> Option<String> {
+    let chat = || models.iter().filter(|m| !m.contains("embed") && !m.starts_with("bge"));
+    chat().find(|m| *m == DEFAULT_MODEL).or_else(|| chat().next()).cloned()
 }
 
 pub fn embeddings(input: Vec<String>) -> Result<(Vec<Vec<f64>>, String), String> {
@@ -215,6 +238,14 @@ pub fn command(args: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn picks_an_installed_chat_model() {
+        let names = |n: &[&str]| n.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(pick_installed(&names(&["bge-m3:latest", "qwen3.5:4b"])).as_deref(), Some("qwen3.5:4b"));
+        assert_eq!(pick_installed(&names(&["a:1b", "qwen3.5:9b"])).as_deref(), Some("qwen3.5:9b"));
+        assert_eq!(pick_installed(&names(&["bge-m3"])), None);
+    }
 
     #[test]
     fn bad_requests_are_refused_before_any_model_is_called() {

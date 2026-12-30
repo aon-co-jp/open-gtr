@@ -19,6 +19,7 @@ pub const HELP: &str = "gtr - local coding agent and media tools
   gtr optimize <qubo.txt>                      simulated bifurcation on `i j value` lines (RFold)
   gtr bench                                    CPU tensor speed (candle plugin)
   gtr goose [goose args]                       Goose agent (configure it yourself)
+  gtr                                          start the web page and open the browser
   gtr web [port]                               local web UI on 127.0.0.1 (default 8199)
   gtr page [PORT]                              download guide page only (default 8199)
   gtr api [PORT]                               local LLM API for other programs (default 4600)
@@ -43,6 +44,7 @@ pub enum Action {
     Web { port: u16 },
     Api { port: u16 },
     Page { port: u16 },
+    Start,
     Models { args: Vec<String> },
     Check,
     Fit { params_b: f64, vram: f64, ram: f64, quant: String },
@@ -126,7 +128,8 @@ fn need_download_ok(ok: bool) -> Result<(), String> {
 
 pub fn plan(args: &[String]) -> Result<Action, String> {
     let Some((cmd, rest)) = args.split_first() else {
-        return Ok(Action::Help);
+        // Started by double click: open the page.
+        return Ok(Action::Start);
     };
     // Arguments after `code` and `goose` belong to those tools.
     if cmd == "code" {

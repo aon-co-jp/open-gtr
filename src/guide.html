@@ -11,13 +11,12 @@ Run open source AI models on your own PC, free. With a local model your input st
 <li><a href="https://github.com/aon-co-jp/open-gtr/releases/latest">open-gtr をダウンロード / Download open-gtr</a> (Windows, Linux, macOS)</li>
 <li>モデルを入れる(数GB。小さい PC は 4b)/ Install a model (a few GB; use 4b on a small PC):
 <pre>gtr models install qwen3.5:4b .-download-ok</pre></li>
-<li>起動 / Start:
-<pre>gtr web</pre>
-ブラウザで <code>http://127.0.0.1:8199/</code> を開く / Open it in your browser.</li>
+<li>ダウンロードしたファイルを起動する(Windows はダブルクリック)。ブラウザが開きます。開かないときは <code>http://127.0.0.1:8199/</code>。<br>
+Start the downloaded file (double click on Windows). Your browser opens; if not, go to <code>http://127.0.0.1:8199/</code>.</li>
 </ol>
 <p>下の <code>gtr</code> は、ダウンロードしたファイルの名前を <code>gtr</code>(Windows は <code>gtr.exe</code>)に変えたものです。/ Rename the downloaded file to <code>gtr</code> (<code>gtr.exe</code> on Windows) first.</p>
-<p>Windows は PowerShell で <code>.\gtr.exe</code>、モデルは <code>$env:GTR_LLM_MODEL="qwen3.5:4b"</code> を先に指定します。Linux と macOS は <code>chmod +x</code> して <code>GTR_LLM_MODEL=qwen3.5:4b ./gtr web</code>。macOS は Apple シリコン版です。<br>
-On Windows use <code>.\gtr.exe</code> and set <code>$env:GTR_LLM_MODEL</code> first. On Linux and macOS: <code>chmod +x</code>, then <code>GTR_LLM_MODEL=qwen3.5:4b ./gtr web</code>. The macOS build is for Apple silicon.</p>
+<p>入っているモデルは自動で選びます。Linux と macOS は先に <code>chmod +x</code> が必要です。macOS 版は Apple シリコン用です。<br>
+An installed model is picked automatically. On Linux and macOS run <code>chmod +x</code> first. The macOS build is for Apple silicon.</p>
 <!--ENGINES-->
 <p>実行ファイルは署名していないため、警告が出ることがあります。/ The binaries are not signed, so your system may warn you.</p>
 <p><a href="https://github.com/aon-co-jp/open-gtr">ソースコード / Source (Apache-2.0)</a></p>
