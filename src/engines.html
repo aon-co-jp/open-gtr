@@ -1,0 +1,23 @@
+<details>
+<summary>エンジンの比較 / Compare engines (Ollama, mistral.rs)</summary>
+<h3>Ollama(かんたん / easy)</h3>
+<ul>
+<li>良い点: 導入がかんたんで、モデルを1行で入れられる。Windows と macOS は更新を自動でダウンロードする(再起動で反映)。<br>Pros: easy setup, one command per model. Windows and macOS download updates by themselves (restart to apply).</li>
+<li>弱い点: Rust 製ではない。Linux は自分で更新する。細かい調整は少なめ。<br>Cons: not written in Rust, no self update on Linux, fewer tuning options.</li>
+<li>向いている人: 初めての人。モデルの一覧・追加・アップロードはこちらを使う。<br>For beginners. Model install and upload in open-gtr use it.</li>
+</ul>
+<h3>mistral.rs(Rust 製 / written in Rust)</h3>
+<ul>
+<li>良い点: Rust 製。Hugging Face のモデルを直接指定でき、量子化(軽量化)を選べる。テキスト、画像・音声・動画の理解、音声と画像の生成に対応をうたう。<br>Pros: Rust, loads Hugging Face models directly, built in quantization; advertises text, vision, audio and video input, speech and image generation.</li>
+<li>弱い点: 設定がやや難しい。モデルを指定して先にサーバーを起動する必要がある。<br>Cons: more setup; start the server with a model first.</li>
+<li>起動 / Start: <code>mistralrs serve -m Qwen/Qwen3-4B --quant 4</code></li>
+<li>更新 / Update: macOS・Linux は <code>mistralrs update</code>。<code>GTR_ENGINE_AUTO_UPDATE=1</code> を指定すると、<code>gtr web</code> の起動時に実行する。Windows はインストーラーをもう一度実行する。<br>macOS and Linux: <code>mistralrs update</code>, run at <code>gtr web</code> start if <code>GTR_ENGINE_AUTO_UPDATE=1</code>. Windows: run the installer again.</li>
+</ul>
+<h3>画像処理・動画生成 / Images and video</h3>
+<ul>
+<li>画像の変換・白黒・サイズ変更: できる(AI なし、<code>gtr edit</code>)。<br>Convert, grayscale, resize: yes, no AI.</li>
+<li>画像・動画・3D の生成: <a href="https://github.com/utensils/mold">mold</a> を別に入れれば実行できる(<code>gtr image</code>、<code>gtr video</code>、<code>gtr model3d</code>)。高性能な GPU がほぼ必要。モデルは大きい。<br>Generating images, video, 3D: with mold installed separately; needs a strong GPU and large downloads.</li>
+<li>チャット欄への画像の添付は、まだできない。<br>Attaching images to the chat is not supported yet.</li>
+<li>これらは open-gtr ではまだ実機で確認していない。<br>Not yet tested on real hardware with open-gtr.</li>
+</ul>
+</details>

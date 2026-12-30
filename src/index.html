@@ -11,8 +11,9 @@
 <input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6桁のコード / 6 digit code">
 <button id="enter">ログイン / Log in</button>
 </details>
-<label id="cloudbox" hidden>モデル / Model(ローカル以外は有料。入力は選んだ会社へ送られます(DeepSeek は中国の会社) / Cloud models are paid and get your input)
-<select id="model_ai"><option value="">ローカル / Local</option></select></label>
+<label>モデル / Model(ローカル以外(クラウド)は有料。入力は選んだ会社へ送られます(DeepSeek は中国の会社) / Cloud models are paid and get your input)
+<select id="model_ai"><option value="">ローカル / Local: Ollama</option><option value="mistralrs">ローカル / Local: mistral.rs (Rust)</option></select></label>
+<!--ENGINES-->
 <h2>チャット / Chat</h2>
 <pre id="log"></pre>
 <textarea id="msg" rows="3" placeholder="メッセージ / message"></textarea>
@@ -100,9 +101,8 @@ async function cloudModels() {
     const r = await fetch('open_gtr.Gtr/CloudModels', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'});
     if (!r.ok) return;
     const {models} = await r.json();
-    $('model_ai').length = 1;
+    $('model_ai').length = 2;
     for (const m of models) $('model_ai').add(new Option(m.label + ' ($' + m.input + ' / $' + m.output + ' per 1M)', m.id));
-    $('cloudbox').hidden = models.length === 0;
   } catch (e) {}
 }
 cloudModels();

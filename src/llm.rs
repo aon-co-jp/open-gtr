@@ -73,6 +73,17 @@ pub fn complete(prompt: &str, max_tokens: u64) -> Result<String, String> {
 fn talk(request: &Value, messages: Vec<Value>, max_tokens: u64) -> Result<(String, String, Option<String>), String> {
     match request["model"].as_str().filter(|m| crate::cloud::is_cloud(m)) {
         Some(model) => crate::cloud::ask(model, messages).map(|(text, cost)| (text, model.to_string(), Some(cost))),
+        None if request["model"] == "mistralrs" => {
+            let url = setting("GTR_MISTRALRS_URL", "http://127.0.0.1:1234/v1");
+            let v: Value = ureq::post(&format!("{url}/chat/completions"))
+                .timeout(Duration::from_secs(600))
+                .send_json(json!({"model": "default", "messages": messages, "max_tokens": max_tokens, "stream": false}))
+                .map_err(|e| format!("mistral.rs did not answer (is `mistralrs serve` running?): {e}"))?
+                .into_json()
+                .map_err(|e| e.to_string())?;
+            let text = v["choices"][0]["message"]["content"].as_str().ok_or("no text in the answer")?;
+            Ok((text.to_string(), "mistral.rs".to_string(), None))
+        }
         None => {
             let v = call("/chat/completions", json!({"model": chat_model(), "messages": messages, "max_tokens": max_tokens, "stream": false}))?;
             let text = v["choices"][0]["message"]["content"].as_str().ok_or("no text in the answer")?;

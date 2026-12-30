@@ -137,8 +137,8 @@ fn run_action(action: Action) -> Result<String, String> {
 }
 
 #[handler]
-fn index() -> poem::web::Html<&'static str> {
-    poem::web::Html(include_str!("index.html"))
+fn index() -> poem::web::Html<String> {
+    poem::web::Html(with_engines(include_str!("index.html")))
 }
 
 #[handler]
@@ -315,9 +315,26 @@ pub fn serve_llm(port: u16) -> Result<(), String> {
     start(app, port)
 }
 
+/// Both pages show the same comparison of the local engines.
+fn with_engines(page: &str) -> String {
+    page.replace("<!--ENGINES-->", include_str!("engines.html"))
+}
+
+/// Opt in only, because it replaces a program on this PC. Uses mistral.rs's own updater.
+fn update_engine() {
+    if cfg!(windows) || std::env::var("GTR_ENGINE_AUTO_UPDATE").as_deref() != Ok("1") {
+        return;
+    }
+    std::thread::spawn(|| match std::process::Command::new("mistralrs").arg("update").stdin(std::process::Stdio::null()).status() {
+        Ok(status) if status.success() => println!("gtr: mistral.rs is up to date"),
+        Ok(status) => eprintln!("gtr: mistralrs update failed ({status})"),
+        Err(e) => eprintln!("gtr: cannot run mistralrs update: {e}"),
+    });
+}
+
 #[handler]
-fn guide() -> poem::web::Html<&'static str> {
-    poem::web::Html(include_str!("guide.html"))
+fn guide() -> poem::web::Html<String> {
+    poem::web::Html(with_engines(include_str!("guide.html")))
 }
 
 /// The public download guide. No forms, no model, no API, so it needs no login.
@@ -343,6 +360,7 @@ pub fn serve(port: u16) -> Result<(), String> {
         .at("/open_gtr.Gtr/Upload", post(upload))
         .at("/open_gtr.Gtr/:method", post(assist))
         .data(site);
+    update_engine();
     println!("open http://127.0.0.1:{port}/  (Ctrl+C to stop)");
     start(app, port)
 }
