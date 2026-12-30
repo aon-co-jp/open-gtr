@@ -56,7 +56,7 @@ pub fn check(dir: &Path) -> Result<Result<(), String>, String> {
 }
 
 /// Up to `rounds` repairs. Returns how many were needed.
-pub fn fix(dir: &Path, rounds: u32, agent: &str) -> Result<u32, String> {
+pub fn fix(dir: &Path, rounds: u32, agent: &str, search: bool) -> Result<u32, String> {
     for round in 0..=rounds {
         let Err(log) = check(dir)? else { return Ok(round) };
         if round == rounds {
@@ -64,7 +64,7 @@ pub fn fix(dir: &Path, rounds: u32, agent: &str) -> Result<u32, String> {
         }
         println!("gtr: failed, asking Codex (round {} of {rounds})", round + 1);
         let status = Command::new(agent)
-            .args(codex_fix(&log))
+            .args(codex_fix(&log, search.then(|| crate::link::search(&log)).flatten().as_deref()))
             .current_dir(dir)
             .stdin(Stdio::null())
             .status()
@@ -111,9 +111,9 @@ mod tests {
             p.to_str().unwrap().to_string()
         };
         let idle = script("idle", "exit 0");
-        assert!(fix(&d, 1, &idle).unwrap_err().starts_with("still failing"));
+        assert!(fix(&d, 1, &idle, false).unwrap_err().starts_with("still failing"));
         let works = script("works", "touch fixed");
-        assert_eq!(fix(&d, 2, &works), Ok(1));
+        assert_eq!(fix(&d, 2, &works, false), Ok(1));
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

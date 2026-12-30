@@ -1,7 +1,9 @@
 //! gtr: a thin launcher over Codex CLI, mistral.rs and mold.
 //! Nothing is bundled; each tool is installed by the user and keeps its own license.
 mod check;
+mod link;
 mod plan;
+mod plugins;
 mod web;
 
 use std::process::{Command, ExitCode};
@@ -24,14 +26,20 @@ fn run(args: &[String]) -> Result<(), String> {
             for line in doctor() {
                 println!("{line}");
             }
+            println!("plugin rfold  on      fit, optimize");
+            println!("plugin candle {}", plugins::LIST_CANDLE);
         }
         plan::Action::Web { port } => web::serve(port)?,
+        plan::Action::Fit { params_b, vram, ram, quant } => print!("{}", plugins::fit(params_b, vram, ram, &quant)?),
+        plan::Action::Optimize { path } => println!("{}", plugins::optimize(&path)?),
+        plan::Action::Plan { params_b } => print!("{}", link::plan_here(params_b)?),
+        plan::Action::Bench => println!("{}", plugins::bench()?),
         plan::Action::Check => {
             check::check(std::path::Path::new("."))??;
             println!("gtr: all checks passed");
         }
-        plan::Action::Fix { rounds } => {
-            let used = check::fix(std::path::Path::new("."), rounds, "codex")?;
+        plan::Action::Fix { rounds, search } => {
+            let used = check::fix(std::path::Path::new("."), rounds, "codex", search)?;
             println!("gtr: all checks passed after {used} repair(s); review with `git diff`");
         }
         plan::Action::Edit { input, output, op } => edit(&input, &output, op)?,

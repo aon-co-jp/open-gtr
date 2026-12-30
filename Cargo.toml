@@ -16,5 +16,11 @@ serde = { version = "1", features = ["derive"] }
 poem = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net"] }
 rjson = { git = "https://github.com/aon-co-jp/RJSON", rev = "fb3d89091d5c5f1401ac5093f23e61b033d7aa05" }
+rfold = { git = "https://github.com/aon-co-jp/RFold", rev = "37fc6ab745fa3fd8cc8c5627ca8f6ba083b26571", version = "0.2.1" }
+candle-core = { version = "0.11.1", optional = true }
+open-cpu = { git = "https://github.com/aon-co-jp/open-cpu", rev = "b1f2fcd3657cc7cc9389931fea05e722e2879ad9", version = "0.1.0" }
+
+[features]
+candle = ["dep:candle-core"]
 
 [workspace]

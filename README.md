@@ -23,6 +23,18 @@
 - `gtr web`: http://127.0.0.1:8199 に画面を開きます。画像・動画・3D・音声だけを実行でき、ファイルは起動したフォルダー内に限ります。このPC内専用で、ログインはありません。
 - `gtr goose`: goose をそのまま呼びます。モデルの設定は goose 側で行います。
 
+## プラグイン(Rust)
+| 名前 | 命令 | 内容 |
+|---|---|---|
+| [RFold](https://github.com/aon-co-jp/RFold)(常に同梱) | `gtr fit`・`gtr optimize` | 東芝のシミュレーテッド分岐の考え方と、DeepSeek の MLA・MoE 退避の容量計算 |
+| [candle](https://github.com/huggingface/candle)(`--features candle`) | `gtr bench` | CPU の行列計算の速さを測る |
+
+`gtr fit 671 24 256 Q2_K` は容量の見積もりだけで、速度は分かりません。`gtr optimize` は近似解で、最適とは限りません。東芝の SQBM+ や DeepSeek のコードではありません。
+
+## 組み合わせて使う
+- `gtr plan 70`: open-spec(open-cpu)がこの PC の CPU と空きメモリーを測り、RFold が 70B のモデルを載せる量子化形式を選びます(容量だけ。速度は分かりません。GPU は NVIDIA だけ測れます)。
+- `gtr fix --run-ok --search`: 失敗したら、エラーの1行目(パス・`=`・長い文字列は除く)を、このPCで動く [aruaru-search](https://github.com/aon-co-jp/aruaru-search) で検索し、結果を Codex の参考にします。**検索語は外の検索サービスに送られます。** 結果は信用できない情報として渡すので、直った内容は `git diff` で確認してください。
+
 ## 構成
 本体は Rust のネイティブ実装です。`npm/` は配布の入口、`sdk/typescript/` は `gtr web` を呼ぶ TypeScript SDK です。npm には公開していません(CI が `.tgz` を作ります)。コマンドの隔離(サンドボックス)は Codex の機能を使っていて、gtr 独自の隔離はありません。
 
@@ -30,7 +42,7 @@
 - 有料版の Codex や Claude と同じ性能にはなりません。性能は選ぶモデルと PC の GPU で決まります。
 - 画像・動画・3D生成は、事実上、性能の高い GPU が必要です。
 - モデルは数GB以上になることがあり、ライセンスはモデルごとに違います(地域や商用利用の制限があるものもあります)。そのためダウンロードが起きる命令には `--download-ok` が要ります。
-- 確認済みなのは、ビルド、単体試験10件(`gtr fix` の繰り返しは偽の Codex で確認)、`gtr check`、`gtr edit` の縮小、`gtr doctor`、Web画面の応答(curl)だけです。`gtr debug`・`gtr audit`・`gtr goose` も実物では未確認です。AIを使う命令は、実際の道具とモデルではまだ試していません。
+- 確認済みなのは、ビルド、単体試験16件(`gtr fix` の繰り返しは偽の Codex で確認)、`gtr check`、`gtr edit` の縮小、`gtr doctor`、Web画面の応答(curl)だけです。`gtr debug`・`gtr audit`・`gtr goose` も実物では未確認です。AIを使う命令は、実際の道具とモデルではまだ試していません。
 
 ## English
 `gtr` is a small Rust launcher that puts a local coding agent and image, video, 3D and speech tools behind one command. The engines are the projects listed above; they are not bundled, you install them yourself.
@@ -39,7 +51,7 @@
 - It will not match the paid Codex or Claude services. Quality depends on the model and your GPU.
 - Image, video and 3D generation practically need a strong GPU.
 - Models can be several GB and each has its own license (some restrict regions or commercial use), so commands that may download require `--download-ok`.
-- Only the build, 10 unit tests (the `gtr fix` loop with a fake Codex), `gtr check`, `gtr edit` resize, `gtr doctor` and the web responses (curl) are verified. The AI commands have not been run against the real tools and models.
+- Only the build, 16 unit tests (the `gtr fix` loop with a fake Codex), `gtr check`, `gtr edit` resize, `gtr doctor` and the web responses (curl) are verified. The AI commands have not been run against the real tools and models.
 
 ## Auto debug, security fixes, web UI
 - `gtr check` runs the project's build and tests (Rust, npm, Python, Go; no AI).
@@ -47,6 +59,13 @@
 - `gtr debug` / `gtr audit` run Codex in the `workspace-write` sandbox to fix failing builds and tests, or vulnerable code and dependencies. Review with `git diff`.
 - `gtr web` serves a Poem UI on 127.0.0.1:8199 for the media commands only, with files limited to the start folder. No login; this PC only.
 - `gtr goose` passes through to goose.
+
+## Plugins
+RFold is always built in (`gtr fit`, `gtr optimize`: simulated bifurcation and MoE capacity estimates). candle is optional (`--features candle`, `gtr bench`). Neither is Toshiba's SQBM+ or DeepSeek's code; estimates are not speed measurements.
+
+## Working together
+- `gtr plan 70`: open-spec (open-cpu) measures CPU and free memory, then RFold picks a format for a 70B model (capacity only; NVIDIA GPUs only).
+- `gtr fix --run-ok --search`: the first error line (paths, `=` and long tokens removed) is searched with a local aruaru-search and given to Codex as untrusted notes. **The query leaves this PC**; review with `git diff`.
 
 ## Layout
 The core is native Rust. `npm/` is the install wrapper and `sdk/typescript/` calls `gtr web`. Nothing is published to npm (CI builds `.tgz` files). Sandboxing is Codex's; gtr adds none of its own.
