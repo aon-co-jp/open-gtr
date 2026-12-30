@@ -1,16 +1,48 @@
 //! Local web UI (Poem) with Connect style unary calls.
-//! It only listens on 127.0.0.1 and only runs the media commands.
+//! It only listens on 127.0.0.1 and only runs the media commands. To show it on a public site,
+//! put a reverse proxy in front and set GTR_PUBLIC_HOSTS and GTR_LOGIN_EMAILS.
+use crate::auth::Auth;
 use crate::plan::{plan, Action};
 use poem::{
     get, handler,
     http::{header, HeaderMap, StatusCode},
     listener::TcpListener,
     post,
-    web::{Data, Json},
+    web::{Data, Json, Path as UrlPath},
     EndpointExt, IntoResponse, Response, Route, Server,
 };
 use serde_json::{json, Value};
 use std::path::{Component, Path};
+use std::sync::Arc;
+
+struct Site {
+    port: u16,
+    public_hosts: Vec<String>,
+    auth: Auth,
+}
+
+fn value<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
+    headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("")
+}
+
+fn host_ok(headers: &HeaderMap, site: &Site) -> bool {
+    let host = value(headers, "host");
+    host == format!("127.0.0.1:{}", site.port) || host == format!("localhost:{}", site.port) || site.public_hosts.iter().any(|h| h == host)
+}
+
+/// Right host and, when login is on, a valid session.
+fn guard(headers: &HeaderMap, site: &Site, content_type: &str) -> Result<(), Response> {
+    if !host_ok(headers, site) {
+        return Err(fail(StatusCode::FORBIDDEN, "permission_denied", "bad host".into()));
+    }
+    if value(headers, "content-type") != content_type {
+        return Err(fail(StatusCode::UNSUPPORTED_MEDIA_TYPE, "invalid_argument", format!("send {content_type}")));
+    }
+    if site.auth.required() && !site.auth.logged_in(value(headers, "cookie")) {
+        return Err(fail(StatusCode::UNAUTHORIZED, "unauthenticated", "log in first".into()));
+    }
+    Ok(())
+}
 
 #[derive(serde::Deserialize)]
 struct RunRequest {
@@ -110,8 +142,8 @@ fn index() -> poem::web::Html<&'static str> {
 }
 
 #[handler]
-async fn doctor(headers: &HeaderMap, port: Data<&u16>) -> Response {
-    if let Err(r) = check(headers, *port.0) {
+async fn doctor(headers: &HeaderMap, site: Data<&Arc<Site>>) -> Response {
+    if let Err(r) = guard(headers, &site, "application/json") {
         return r;
     }
     let items = tokio::task::spawn_blocking(crate::doctor).await.unwrap_or_default();
@@ -119,8 +151,8 @@ async fn doctor(headers: &HeaderMap, port: Data<&u16>) -> Response {
 }
 
 #[handler]
-async fn run(headers: &HeaderMap, port: Data<&u16>, body: poem::Body) -> Response {
-    if let Err(r) = check(headers, *port.0) {
+async fn run(headers: &HeaderMap, site: Data<&Arc<Site>>, body: poem::Body) -> Response {
+    if let Err(r) = guard(headers, &site, "application/json") {
         return r;
     }
     let bad = |m: String| fail(StatusCode::BAD_REQUEST, "invalid_argument", m);
@@ -145,17 +177,147 @@ async fn run(headers: &HeaderMap, port: Data<&u16>, body: poem::Body) -> Respons
     }
 }
 
-pub fn serve(port: u16) -> Result<(), String> {
-    let app = Route::new()
-        .at("/", get(index))
-        .at("/open_gtr.Gtr/Doctor", post(doctor))
-        .at("/open_gtr.Gtr/Run", post(run))
-        .data(port);
+#[derive(serde::Deserialize)]
+struct LoginRequest {
+    email: String,
+    #[serde(default)]
+    code: String,
+}
+
+/// Sends a one time password. The answer is the same for unknown addresses.
+#[handler]
+async fn request_code(headers: &HeaderMap, site: Data<&Arc<Site>>, Json(r): Json<LoginRequest>) -> Response {
+    if !host_ok(headers, &site) || value(headers, "content-type") != "application/json" {
+        return fail(StatusCode::FORBIDDEN, "permission_denied", "bad request".into());
+    }
+    match site.auth.request(&r.email) {
+        Ok(Some((to, code))) => {
+            // Sent in the background so the answer time does not tell which addresses exist.
+            tokio::task::spawn_blocking(move || {
+                if let Err(e) = crate::auth::send_mail(&to, &code) {
+                    eprintln!("mail: {e}");
+                }
+            });
+        }
+        Ok(None) => {}
+        Err(e) => return fail(StatusCode::INTERNAL_SERVER_ERROR, "internal", e),
+    }
+    reply(StatusCode::OK, json!({ "message": "登録済みのアドレスなら送信しました。 / Sent, if the address is registered." }))
+}
+
+#[handler]
+async fn verify_code(headers: &HeaderMap, site: Data<&Arc<Site>>, Json(r): Json<LoginRequest>) -> Response {
+    if !host_ok(headers, &site) || value(headers, "content-type") != "application/json" {
+        return fail(StatusCode::FORBIDDEN, "permission_denied", "bad request".into());
+    }
+    let Some(token) = site.auth.verify(&r.email, &r.code) else {
+        return fail(StatusCode::UNAUTHORIZED, "unauthenticated", "コードが違うか期限切れです。 / Wrong or expired code.".into());
+    };
+    let secure = if site.public_hosts.is_empty() { "" } else { "; Secure" };
+    let cookie = format!("gtr={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200{secure}");
+    reply(StatusCode::OK, json!({ "message": "ログインしました。 / Logged in." })).with_header("set-cookie", cookie).into_response()
+}
+
+const UPLOAD_LIMIT: u64 = 40 << 30;
+
+/// Chat, translation and search for the logged in user of the page.
+#[handler]
+async fn assist(UrlPath(method): UrlPath<String>, headers: &HeaderMap, site: Data<&Arc<Site>>, Json(request): Json<Value>) -> Response {
+    if let Err(r) = guard(headers, &site, "application/json") {
+        return r;
+    }
+    if !matches!(method.as_str(), "Chat" | "Translate" | "Search") {
+        return fail(StatusCode::NOT_FOUND, "not_found", "no such method".into());
+    }
+    answer(method, request).await
+}
+
+async fn answer(method: String, request: Value) -> Response {
+    match tokio::task::spawn_blocking(move || crate::llm::handle(&method, &request)).await {
+        Ok(Ok(body)) => reply(StatusCode::OK, body),
+        Ok(Err((true, e))) => fail(StatusCode::BAD_REQUEST, "invalid_argument", e),
+        Ok(Err((false, e))) => fail(StatusCode::SERVICE_UNAVAILABLE, "unavailable", e),
+        Err(e) => fail(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
+    }
+}
+
+/// Saves an uploaded GGUF under ./models and registers it. The binary content type and the
+/// custom header make browsers ask first, so other sites cannot post here.
+#[handler]
+async fn upload(headers: &HeaderMap, site: Data<&Arc<Site>>, body: poem::Body) -> Response {
+    if let Err(r) = guard(headers, &site, "application/octet-stream") {
+        return r;
+    }
+    let name = value(headers, "x-model-name").to_string();
+    if !crate::llm::model_name_ok(&name) {
+        return fail(StatusCode::BAD_REQUEST, "invalid_argument", "bad model name".into());
+    }
+    let saved = async {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        tokio::fs::create_dir_all("models").await?;
+        let path = Path::new("models").join(format!("{}.gguf", name.replace(':', "_")));
+        let mut file = tokio::fs::OpenOptions::new().write(true).create_new(true).open(&path).await?;
+        let mut reader = body.into_async_read().take(UPLOAD_LIMIT);
+        tokio::io::copy(&mut reader, &mut file).await?;
+        file.flush().await?;
+        Ok::<_, std::io::Error>(path)
+    };
+    let path = match saved.await {
+        Ok(p) => p,
+        Err(e) => return fail(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
+    };
+    match tokio::task::spawn_blocking(move || crate::llm::register(&name, &path)).await {
+        Ok(Ok(())) => reply(StatusCode::OK, json!({ "message": "登録しました。 / Registered." })),
+        Ok(Err(e)) => fail(StatusCode::INTERNAL_SERVER_ERROR, "internal", e),
+        Err(e) => fail(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
+    }
+}
+
+/// The aruaru-llm compatible API. Only `gtr api` has it, and it is for programs on this PC:
+/// never put a reverse proxy in front of it. (`gtr api`)
+#[handler]
+async fn llm(UrlPath(method): UrlPath<String>, headers: &HeaderMap, port: Data<&u16>, Json(request): Json<Value>) -> Response {
+    let proxied = ["x-forwarded-for", "x-forwarded-host", "forwarded", "x-real-ip"].iter().any(|h| headers.contains_key(*h));
+    if proxied {
+        return fail(StatusCode::FORBIDDEN, "permission_denied", "local programs only".into());
+    }
+    if let Err(response) = check(headers, *port.0) {
+        return response;
+    }
+    answer(method, request).await
+}
+
+fn start<E: poem::Endpoint + 'static>(app: E, port: u16) -> Result<(), String> {
     let runtime = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
-    println!("open http://127.0.0.1:{port}/  (Ctrl+C to stop)");
     runtime
         .block_on(Server::new(TcpListener::bind(("127.0.0.1", port))).run(app))
         .map_err(|e| e.to_string())
+}
+
+pub fn serve_llm(port: u16) -> Result<(), String> {
+    println!("LLM API on http://127.0.0.1:{port}/aruaru_llm.Llm/  (Ctrl+C to stop)");
+    start(Route::new().at("/aruaru_llm.Llm/:method", post(llm)).data(port), port)
+}
+
+pub fn serve(port: u16) -> Result<(), String> {
+    let env = |name| std::env::var(name).unwrap_or_default();
+    let public_hosts: Vec<String> = env("GTR_PUBLIC_HOSTS").split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect();
+    let auth = Auth::new(&env("GTR_LOGIN_EMAILS"));
+    if !public_hosts.is_empty() && !auth.required() {
+        return Err("set GTR_LOGIN_EMAILS before opening the page to other hosts".into());
+    }
+    let site = Arc::new(Site { port, public_hosts, auth });
+    let app = Route::new()
+        .at("/", get(index))
+        .at("/open_gtr.Gtr/RequestCode", post(request_code))
+        .at("/open_gtr.Gtr/VerifyCode", post(verify_code))
+        .at("/open_gtr.Gtr/Doctor", post(doctor))
+        .at("/open_gtr.Gtr/Run", post(run))
+        .at("/open_gtr.Gtr/Upload", post(upload))
+        .at("/open_gtr.Gtr/:method", post(assist))
+        .data(site);
+    println!("open http://127.0.0.1:{port}/  (Ctrl+C to stop)");
+    start(app, port)
 }
 
 #[cfg(test)]

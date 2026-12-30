@@ -2,9 +2,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>open-gtr</title>
-<style>body{font-family:system-ui;max-width:40rem;margin:1rem auto;padding:0 1rem}input,select,button{font-size:1rem;padding:.5rem;margin:.2rem 0;width:100%;box-sizing:border-box}pre{white-space:pre-wrap;background:#8882;padding:.5rem}</style>
+<style>body{font-family:system-ui;max-width:40rem;margin:1rem auto;padding:0 1rem}input,select,button,textarea{font-size:1rem;padding:.5rem;margin:.2rem 0;width:100%;box-sizing:border-box}pre{white-space:pre-wrap;background:#8882;padding:.5rem}</style>
 <h1>open-gtr</h1>
 <p>ローカルで画像・動画・3D・音声を作ります。 / Images, video, 3D and speech on this PC.</p>
+<details id="login"><summary>ログイン / Log in(公開サイトで必要)</summary>
+<input id="email" type="email" autocomplete="email" placeholder="email">
+<button id="send">ワンタイムパスワードを送る / Send code</button>
+<input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6桁のコード / 6 digit code">
+<button id="enter">ログイン / Log in</button>
+</details>
+<h2>チャット / Chat</h2>
+<pre id="log"></pre>
+<textarea id="msg" rows="3" placeholder="メッセージ / message"></textarea>
+<button id="chat">送信 / Send</button>
+<h2>翻訳 / Translate</h2>
+<textarea id="src" rows="3" placeholder="翻訳する文 / text"></textarea>
+<select id="lang"><option>日本語</option><option>English</option><option>中文</option><option>한국어</option><option>Español</option><option>Français</option><option>Deutsch</option></select>
+<button id="tr">翻訳 / Translate</button>
+<pre id="trout"></pre>
+<h2>検索 / Search</h2>
+<input id="q" placeholder="検索語 / query">
+<button id="search">検索 / Search</button>
+<div id="hits"></div>
+<h2>画像・動画・3D・音声 / Media</h2>
 <select id="cmd">
   <option>image</option><option>video</option><option>model3d</option><option>speak</option><option>transcribe</option><option>edit</option>
 </select>
@@ -14,22 +34,78 @@
 <label><input type="checkbox" id="ok" style="width:auto"> ダウンロードを許可 / allow download</label>
 <button id="run">実行 / Run</button>
 <button id="doc">道具を確認 / Check tools</button>
+<h2>ローカルLLM / Local model upload</h2>
+<p>GGUF ファイルを登録します(Ollama が必要)。おすすめは <code>gtr models</code>。</p>
+<input id="mname" placeholder="モデル名 / name (例 my-model)"><input id="mfile" type="file" accept=".gguf">
+<button id="mup">UPLOAD</button>
 <pre id="out"></pre>
 <script>
 const $ = id => document.getElementById(id);
 async function call(method, body) {
   $('out').textContent = '...';
   try {
-    const r = await fetch('/open_gtr.Gtr/' + method, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+    const r = await fetch('open_gtr.Gtr/' + method, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
     const j = await r.json();
+    if (r.status === 401) $('login').open = true;
     $('out').textContent = j.message || (j.items || []).join('\n') || 'OK';
   } catch (e) { $('out').textContent = String(e); }
 }
+$('send').onclick = () => call('RequestCode', {email: $('email').value});
+$('enter').onclick = () => call('VerifyCode', {email: $('email').value, code: $('code').value});
+async function ask(method, body, out) {
+  out.textContent = '...';
+  try {
+    const r = await fetch('open_gtr.Gtr/' + method, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+    const j = await r.json();
+    if (r.status === 401) $('login').open = true;
+    if (!r.ok) { out.textContent = j.message; return null; }
+    out.textContent = '';
+    return j;
+  } catch (e) { out.textContent = String(e); return null; }
+}
+const history_ = [];
+$('chat').onclick = async () => {
+  const message = $('msg').value.trim();
+  if (!message) return;
+  const wait = document.createElement('div');
+  $('log').append(wait);
+  const j = await ask('Chat', {message, history: history_}, wait);
+  if (!j) return;
+  wait.textContent = '> ' + message + '\n' + j.reply + '\n';
+  history_.push({role: 'user', content: message}, {role: 'assistant', content: j.reply});
+  $('msg').value = '';
+};
+$('tr').onclick = async () => {
+  const j = await ask('Translate', {text: $('src').value, target_lang: $('lang').value}, $('trout'));
+  if (j) $('trout').textContent = j.translation + '\n\n' + j.disclosure;
+};
+$('search').onclick = async () => {
+  const j = await ask('Search', {q: $('q').value}, $('hits'));
+  if (!j) return;
+  for (const hit of j.results || []) {
+    const p = document.createElement('p'), a = document.createElement('a');
+    a.textContent = hit.title || hit.link;
+    if (/^https?:\/\//.test(hit.link)) { a.href = hit.link; a.rel = 'noreferrer'; a.target = '_blank'; }
+    p.append(a, document.createElement('br'), hit.snippet || '');
+    $('hits').append(p);
+  }
+  if (!$('hits').childElementCount) $('hits').textContent = '0件 / no results';
+};
 $('doc').onclick = () => call('Doctor', {});
 $('run').onclick = () => {
   const args = [$('cmd').value, $('a').value, $('b').value].filter(Boolean);
   if ($('model').value) args.push('--model', $('model').value);
   if ($('ok').checked) args.push('--download-ok');
   call('Run', {args});
+};
+$('mup').onclick = async () => {
+  const f = $('mfile').files[0];
+  if (!f) return;
+  $('out').textContent = '...';
+  try {
+    const r = await fetch('open_gtr.Gtr/Upload', {method: 'POST', headers: {'content-type': 'application/octet-stream', 'x-model-name': $('mname').value}, body: f});
+    if (r.status === 401) $('login').open = true;
+    $('out').textContent = (await r.json()).message;
+  } catch (e) { $('out').textContent = String(e); }
 };
 </script>

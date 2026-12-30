@@ -1,7 +1,9 @@
 //! gtr: a thin launcher over Codex CLI, mistral.rs and mold.
 //! Nothing is bundled; each tool is installed by the user and keeps its own license.
+mod auth;
 mod check;
 mod link;
+mod llm;
 mod plan;
 mod plugins;
 mod web;
@@ -30,6 +32,8 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("plugin candle {}", plugins::LIST_CANDLE);
         }
         plan::Action::Web { port } => web::serve(port)?,
+        plan::Action::Api { port } => web::serve_llm(port)?,
+        plan::Action::Models { args } => llm::command(&args)?,
         plan::Action::Fit { params_b, vram, ram, quant } => print!("{}", plugins::fit(params_b, vram, ram, &quant)?),
         plan::Action::Optimize { path } => println!("{}", plugins::optimize(&path)?),
         plan::Action::Plan { params_b } => print!("{}", link::plan_here(params_b)?),

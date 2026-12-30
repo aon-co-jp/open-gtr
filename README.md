@@ -72,3 +72,10 @@ The core is native Rust. `npm/` is the install wrapper and `sdk/typescript/` cal
 
 ## Build
     cargo build --release
+
+## チャット・翻訳・検索・ログイン(2026-12-30)
+- `gtr web`: 画面でチャット・翻訳・検索・GGUF の UPLOAD。チャットと翻訳は Ollama、検索は aruaru-search(4610番)が必要。
+- 公開する場合は `GTR_PUBLIC_HOSTS`(例 `easy-web.tokyo,runo.tokyo`)、`GTR_LOGIN_EMAILS`(ログインできるアドレス)、`GTR_SMTP_URL`、`GTR_MAIL_FROM` を設定。ワンタイムパスワードをメールで送る。
+- `gtr api`: 他のプログラム用(`aruaru_llm.Llm/` の GenerateQwen・Chat・Translate・Rerank・Search)。この PC 内専用で、公開しない。
+- `gtr models`: おすすめのローカル LLM の一覧・導入(`--download-ok`)・GGUF の登録。
+- 未移植: Classify・Ocr・KnowledgeSearch・SearchRaw ほか。実際のモデルとメールサーバーでの動作は未確認。
