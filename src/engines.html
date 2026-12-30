@@ -29,6 +29,17 @@
 <select id="p_ram"><option value="4">4GB</option><option value="8">8GB</option><option value="16" selected>16GB</option><option value="32">32GB+</option></select></p>
 <button type="button" id="p_auto" hidden>この PC を調べる / Detect this PC</button>
 <table id="p_out" border="1" cellpadding="4" style="border-collapse:collapse;width:100%"></table>
+<p>メモリーの目安(VRAM とシステムメモリー)/ Memory guide</p>
+<div style="overflow-x:auto"><table border="1" cellpadding="4" style="border-collapse:collapse">
+<tr><th>VRAM (GPU)</th><th>システムメモリー<br>System RAM</th><th>文章 / Text</th><th>画像 / Image</th><th>動画 / Video</th></tr>
+<tr><td>GPUなし / none</td><td>8GB+</td><td>0.8〜4B(遅い / slow)</td><td>非常に遅い / very slow</td><td>×</td></tr>
+<tr><td>2GB</td><td>8GB+</td><td>0.8B</td><td>× 実用外</td><td>×</td></tr>
+<tr><td>4GB</td><td>8〜16GB</td><td>4B</td><td>△ 遅い / slow</td><td>×</td></tr>
+<tr><td>6GB</td><td>16GB</td><td>4〜7B</td><td>△ 小さい画像 / small</td><td>× ほぼ無理</td></tr>
+<tr><td>8GB</td><td>16GB</td><td>7〜9B</td><td>○</td><td>△ 短く低画質 / short, low</td></tr>
+<tr><td>12〜16GB</td><td>32GB</td><td>14B前後</td><td>◎</td><td>△ 短い動画 / short</td></tr>
+<tr><td>24GB+</td><td>64GB</td><td>30B前後</td><td>◎</td><td>○</td></tr>
+</table></div>
 <p>目安です。実測ではありません。開発ツール(PHP、Python、Rust など)は別に入れます。GPU が小さくても開発はでき、変わるのは AI の手伝いの質と速さです。<br>
 Rough estimates, not measurements. Install the development tools separately. A small GPU does not stop development; it limits how good and fast the AI help is.</p>
 </details>
