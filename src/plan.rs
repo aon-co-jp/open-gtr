@@ -200,7 +200,7 @@ pub fn plan(args: &[String]) -> Result<Action, String> {
         ("web", [port]) => port.parse().map(|port| Action::Web { port }).map_err(|_| "bad port".to_string()),
         ("serve", [model]) => {
             need_download_ok(f.download_ok)?;
-            Ok(exec("mistralrs", &["serve", "-m", model, "--quant", "4"]))
+            Ok(exec("mistralrs", &["serve", "--host", "127.0.0.1", "-m", model, "--quant", "4"]))
         }
         (kind @ ("image" | "video"), [prompt, out]) => {
             need_download_ok(f.download_ok)?;

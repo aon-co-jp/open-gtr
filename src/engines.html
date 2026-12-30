@@ -10,7 +10,7 @@
 <ul>
 <li>良い点: Rust 製。Hugging Face のモデルを直接指定でき、量子化(軽量化)を選べる。テキスト、画像・音声・動画の理解、音声と画像の生成に対応をうたう。<br>Pros: Rust, loads Hugging Face models directly, built in quantization; advertises text, vision, audio and video input, speech and image generation.</li>
 <li>弱い点: 設定がやや難しい。モデルを指定して先にサーバーを起動する必要がある。<br>Cons: more setup; start the server with a model first.</li>
-<li>起動 / Start: <code>mistralrs serve -m Qwen/Qwen3-4B --quant 4</code></li>
+<li>起動 / Start: <code>mistralrs serve --host 127.0.0.1 -m Qwen/Qwen3-4B --quant 4</code></li>
 <li>更新 / Update: macOS・Linux は <code>mistralrs update</code>。<code>GTR_ENGINE_AUTO_UPDATE=1</code> を指定すると、<code>gtr web</code> の起動時に実行する。Windows はインストーラーをもう一度実行する。<br>macOS and Linux: <code>mistralrs update</code>, run at <code>gtr web</code> start if <code>GTR_ENGINE_AUTO_UPDATE=1</code>. Windows: run the installer again.</li>
 </ul>
 <h3>画像処理・動画生成 / Images and video</h3>
