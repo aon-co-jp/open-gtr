@@ -1,0 +1,16 @@
+[package]
+name = "open-gtr"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "One command for a local coding agent, image, video, 3D and speech tools"
+
+[[bin]]
+name = "gtr"
+path = "src/main.rs"
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+serde_json = "1"
+
+[workspace]

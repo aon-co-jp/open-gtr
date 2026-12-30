@@ -1,0 +1,3 @@
+- 上流のコードは同梱しない / Upstream code is not vendored.
+- ダウンロードは利用者の明示が必要 / Downloads need the user's explicit flag.
+- 鍵やモデルをコミットしない / Never commit keys or models.

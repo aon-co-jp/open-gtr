@@ -1,0 +1,64 @@
+//! gtr: a thin launcher over Codex CLI, mistral.rs and mold.
+//! Nothing is bundled; each tool is installed by the user and keeps its own license.
+mod plan;
+
+use std::process::{Command, ExitCode};
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(&args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("gtr: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(args: &[String]) -> Result<(), String> {
+    match plan::plan(args)? {
+        plan::Action::Help => println!("{}", plan::HELP),
+        plan::Action::Doctor => doctor(),
+        plan::Action::Edit { input, output, op } => edit(&input, &output, op)?,
+        plan::Action::Exec { program, args } => {
+            let status = Command::new(&program)
+                .args(&args)
+                .status()
+                .map_err(|e| format!("cannot start {program}: {e} (run `gtr doctor`)"))?;
+            if !status.success() {
+                return Err(format!("{program} failed ({status})"));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn doctor() {
+    for (program, what) in [
+        ("codex", "coding agent"),
+        ("mistralrs", "local LLM and speech"),
+        ("mold", "image, video, 3D"),
+        ("curl", "audio requests"),
+        ("nvidia-smi", "NVIDIA GPU"),
+    ] {
+        let found = Command::new(program)
+            .arg("--version")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+        println!("{:<11} {:<8} {what}", program, if found { "ok" } else { "missing" });
+    }
+}
+
+fn edit(input: &str, output: &str, op: plan::Op) -> Result<(), String> {
+    if std::path::Path::new(output).exists() {
+        return Err(format!("{output} already exists"));
+    }
+    let img = image::open(input).map_err(|e| format!("{input}: {e}"))?;
+    let out = match op {
+        plan::Op::Convert => img,
+        plan::Op::Gray => img.grayscale(),
+        plan::Op::Resize(w, h) => img.resize(w, h, image::imageops::FilterType::Lanczos3),
+    };
+    out.save(output).map_err(|e| format!("{output}: {e}"))
+}
