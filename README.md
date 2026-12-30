@@ -112,3 +112,4 @@ Pick VRAM and system RAM in the page (`gtr web` can detect them). Rough estimate
 | 画像処理(変換・サイズ変更)/ Image editing, no AI | 4GB+ | 不要 / none |
 | 画像生成 AI / Image AI (mold: SD 1.5, SDXL, FLUX) | 16GB+ | 6GB+(8〜12GB 推奨 / advised) |
 | 動画生成 AI / Video AI (mold: LTX-Video) | 32GB+ | 12GB+(24GB 推奨 / advised) |
+- 公開の住所は https://open-gtr.com (DNS の A レコードを VPS に向けてから `deploy-gtr.bat` を実行する。証明書は certbot で取る)。まだ公開していない。

@@ -3,6 +3,11 @@
 # and aruaru-llm is not touched.
 set -eu
 cd "$(dirname "$0")"
+host=open-gtr.com
+ip=160.251.237.162
+# The certificate can only be issued once the name points here.
+getent ahostsv4 "$host" | grep -q "^$ip " || { echo "DNS: set an A record for $host to $ip first (nothing changed) / 先に DNS を設定してください"; exit 1; }
+command -v certbot >/dev/null || { echo "certbot not found: nothing changed"; exit 1; }
 conf=/root/open-web-server/domains.toml
 chmod +x gtr
 ./gtr --help >/dev/null || { echo "gtr does not run on this server"; exit 1; }
@@ -16,7 +21,7 @@ systemctl daemon-reload
 systemctl enable --quiet gtr-page
 systemctl restart gtr-page
 sleep 3
-if ! curl -fsS -o /dev/null -H 'Host: easy-web.tokyo' http://127.0.0.1:8199/; then
+if ! curl -fsS -o /dev/null http://127.0.0.1:8199/; then
   echo "gtr-page did not answer"; journalctl -u gtr-page -n 20 --no-pager
   if [ -f /usr/local/bin/gtr.prev ]; then cp /usr/local/bin/gtr.prev /usr/local/bin/gtr; systemctl restart gtr-page; fi
   exit 1
@@ -28,8 +33,10 @@ ls -t "$conf".bak-gtr-* | tail -n +4 | xargs -r rm -f --
 python3 route.py "$conf"
 systemctl restart open-web-server
 sleep 5
-if curl -fsS -o /dev/null --resolve easy-web.tokyo:443:127.0.0.1 https://easy-web.tokyo/open-gtr/; then
-  echo "OK: https://easy-web.tokyo/open-gtr/"
+hook=/etc/letsencrypt/renewal-hooks/deploy/50-open-web-server.sh
+if certbot certonly --non-interactive --keep-until-expiring --webroot -w /var/www/acme-webroot -d "$host" --deploy-hook "$hook" &&
+  curl -fsS -o /dev/null --resolve "$host:443:127.0.0.1" "https://$host/"; then
+  echo "OK: https://$host/"
 else
   echo "check failed: restoring the old routes / 経路を元に戻します"
   cp -p "$backup" "$conf"
