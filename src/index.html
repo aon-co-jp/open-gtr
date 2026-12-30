@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>open-gtr</title>
+<style>body{font-family:system-ui;max-width:40rem;margin:1rem auto;padding:0 1rem}input,select,button{font-size:1rem;padding:.5rem;margin:.2rem 0;width:100%;box-sizing:border-box}pre{white-space:pre-wrap;background:#8882;padding:.5rem}</style>
+<h1>open-gtr</h1>
+<p>ローカルで画像・動画・3D・音声を作ります。 / Images, video, 3D and speech on this PC.</p>
+<select id="cmd">
+  <option>image</option><option>video</option><option>model3d</option><option>speak</option><option>transcribe</option><option>edit</option>
+</select>
+<input id="a" placeholder="説明文・読み上げる文・入力ファイル名 / prompt, text or input file">
+<input id="b" placeholder="出力ファイル名 / output file">
+<input id="model" placeholder="モデル名(image, video, model3d) / model">
+<label><input type="checkbox" id="ok" style="width:auto"> ダウンロードを許可 / allow download</label>
+<button id="run">実行 / Run</button>
+<button id="doc">道具を確認 / Check tools</button>
+<pre id="out"></pre>
+<script>
+const $ = id => document.getElementById(id);
+async function call(method, body) {
+  $('out').textContent = '...';
+  try {
+    const r = await fetch('/open_gtr.Gtr/' + method, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+    const j = await r.json();
+    $('out').textContent = j.message || (j.items || []).join('\n') || 'OK';
+  } catch (e) { $('out').textContent = String(e); }
+}
+$('doc').onclick = () => call('Doctor', {});
+$('run').onclick = () => {
+  const args = [$('cmd').value, $('a').value, $('b').value].filter(Boolean);
+  if ($('model').value) args.push('--model', $('model').value);
+  if ($('ok').checked) args.push('--download-ok');
+  call('Run', {args});
+};
+</script>

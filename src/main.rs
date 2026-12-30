@@ -1,6 +1,7 @@
 //! gtr: a thin launcher over Codex CLI, mistral.rs and mold.
 //! Nothing is bundled; each tool is installed by the user and keeps its own license.
 mod plan;
+mod web;
 
 use std::process::{Command, ExitCode};
 
@@ -18,7 +19,12 @@ fn main() -> ExitCode {
 fn run(args: &[String]) -> Result<(), String> {
     match plan::plan(args)? {
         plan::Action::Help => println!("{}", plan::HELP),
-        plan::Action::Doctor => doctor(),
+        plan::Action::Doctor => {
+            for line in doctor() {
+                println!("{line}");
+            }
+        }
+        plan::Action::Web { port } => web::serve(port)?,
         plan::Action::Edit { input, output, op } => edit(&input, &output, op)?,
         plan::Action::Exec { program, args } => {
             let status = Command::new(&program)
@@ -33,21 +39,25 @@ fn run(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-fn doctor() {
-    for (program, what) in [
+fn doctor() -> Vec<String> {
+    [
         ("codex", "coding agent"),
+        ("goose", "second coding agent"),
         ("mistralrs", "local LLM and speech"),
         ("mold", "image, video, 3D"),
         ("curl", "audio requests"),
         ("nvidia-smi", "NVIDIA GPU"),
-    ] {
+    ]
+    .into_iter()
+    .map(|(program, what)| {
         let found = Command::new(program)
             .arg("--version")
             .output()
             .map(|o| o.status.success())
             .unwrap_or(false);
-        println!("{:<11} {:<8} {what}", program, if found { "ok" } else { "missing" });
-    }
+        format!("{:<11} {:<8} {what}", program, if found { "ok" } else { "missing" })
+    })
+    .collect()
 }
 
 fn edit(input: &str, output: &str, op: plan::Op) -> Result<(), String> {
