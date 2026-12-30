@@ -294,9 +294,18 @@ fn start<E: poem::Endpoint + 'static>(app: E, port: u16) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+#[handler]
+fn healthz() -> &'static str {
+    "ok"
+}
+
 pub fn serve_llm(port: u16) -> Result<(), String> {
     println!("LLM API on http://127.0.0.1:{port}/aruaru_llm.Llm/  (Ctrl+C to stop)");
-    start(Route::new().at("/aruaru_llm.Llm/:method", post(llm)).data(port), port)
+    let app = Route::new()
+        .at("/aruaru_llm.Llm/:method", post(llm))
+        .at("/healthz", get(healthz))
+        .data(port);
+    start(app, port)
 }
 
 pub fn serve(port: u16) -> Result<(), String> {
