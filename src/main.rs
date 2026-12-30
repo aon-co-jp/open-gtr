@@ -1,5 +1,6 @@
 //! gtr: a thin launcher over Codex CLI, mistral.rs and mold.
 //! Nothing is bundled; each tool is installed by the user and keeps its own license.
+mod check;
 mod plan;
 mod web;
 
@@ -25,6 +26,14 @@ fn run(args: &[String]) -> Result<(), String> {
             }
         }
         plan::Action::Web { port } => web::serve(port)?,
+        plan::Action::Check => {
+            check::check(std::path::Path::new("."))??;
+            println!("gtr: all checks passed");
+        }
+        plan::Action::Fix { rounds } => {
+            let used = check::fix(std::path::Path::new("."), rounds, "codex")?;
+            println!("gtr: all checks passed after {used} repair(s); review with `git diff`");
+        }
         plan::Action::Edit { input, output, op } => edit(&input, &output, op)?,
         plan::Action::Exec { program, args } => {
             let status = Command::new(&program)

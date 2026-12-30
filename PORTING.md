@@ -1,3 +1,7 @@
 # 再開 / Resume
 - 日本語: `aon-co-jp/open-gtr` を新しく clone して README を読む。次は、GPU のある PC に codex・mistralrs・mold・goose を入れて各命令を実際に試すこと。`cargo test` で試験。
 - English: clone `aon-co-jp/open-gtr`, read README. Next: install codex, mistralrs, mold and goose on a GPU PC and try every command for real. Test with `cargo test`.
+
+## 2026-12-30 check / fix
+- 日本語: `gtr check`(ビルドと試験)と `gtr fix --run-ok`(Codex が直した後にもう一度試験)を追加(`src/check.rs`)。単体試験10件成功。実物の Codex では未確認。次: 実物の Codex とローカルモデルで `gtr fix` を試す、Windows で確認。再開: 「open-gtr の続き。PORTING.md の末尾を読んで」
+- English: added `gtr check` and `gtr fix --run-ok`, which re-runs the tests after each Codex repair (`src/check.rs`). 10 unit tests pass. Not tried with the real Codex. Next: try `gtr fix` with Codex and a local model, and check on Windows. Resume: "continue open-gtr, read the end of PORTING.md".
