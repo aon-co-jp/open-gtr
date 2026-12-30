@@ -42,6 +42,8 @@
 <button id="mup">UPLOAD</button>
 <pre id="out"></pre>
 <script>
+// The relative URLs below need a trailing slash behind a path prefix (/open-gtr/).
+if (!location.pathname.endsWith('/')) location.replace(location.pathname + '/');
 const $ = id => document.getElementById(id);
 async function call(method, body) {
   $('out').textContent = '...';
