@@ -17,6 +17,19 @@ fn free_vram_gib() -> f64 {
         .map_or(0.0, |mib| mib / 1024.0)
 }
 
+/// (total RAM GiB, total NVIDIA VRAM GiB or 0) of the PC that runs gtr.
+pub fn memory_totals() -> (f64, f64) {
+    let ram = open_cpu::memory_now().physical_total.unwrap_or(0) as f64 / GIB;
+    let vram = Command::new("nvidia-smi")
+        .args(["--query-gpu=memory.total", "--format=csv,noheader,nounits"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| String::from_utf8_lossy(&o.stdout).lines().next()?.trim().parse::<f64>().ok())
+        .map_or(0.0, |mib| mib / 1024.0);
+    (ram, vram)
+}
+
 /// The largest format whose RFold report fits (weights, KV cache and reserve).
 pub fn choose(params_b: f64, vram_gib: f64, ram_gib: f64) -> Option<(&'static str, String)> {
     // Without a GPU, main memory is the only pool; RFold calls it "GPU" in the report.

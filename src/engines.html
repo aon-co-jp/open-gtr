@@ -21,3 +21,59 @@
 <li>これらは open-gtr ではまだ実機で確認していない。<br>Not yet tested on real hardware with open-gtr.</li>
 </ul>
 </details>
+<details id="predict">
+<summary>この PC でできることの予測 / What can my PC do?</summary>
+<p>GPU のメモリー / GPU memory
+<select id="p_vram"><option value="0">GPUなし / none</option><option value="2">2GB</option><option value="4">4GB</option><option value="6">6GB</option><option value="8" selected>8GB</option><option value="12">12〜16GB</option><option value="24">24GB+</option></select>
+本体メモリー / RAM
+<select id="p_ram"><option value="4">4GB</option><option value="8">8GB</option><option value="16" selected>16GB</option><option value="32">32GB+</option></select></p>
+<button type="button" id="p_auto" hidden>この PC を調べる / Detect this PC</button>
+<table id="p_out" border="1" cellpadding="4" style="border-collapse:collapse;width:100%"></table>
+<p>目安です。実測ではありません。開発ツール(PHP、Python、Rust など)は別に入れます。GPU が小さくても開発はでき、変わるのは AI の手伝いの質と速さです。<br>
+Rough estimates, not measurements. Install the development tools separately. A small GPU does not stop development; it limits how good and fast the AI help is.</p>
+</details>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  const show = () => {
+    const v = +el('p_vram').value, r = +el('p_ram').value;
+    // 0: none, 2/4: small models, 6/8: medium, 12+: large
+    const ai = v >= 24 ? '◎ 30B前後 / about 30B' : v >= 12 ? '◎ 14B前後 / about 14B' : v >= 8 ? '○ 7〜9B' : v >= 6 ? '○ 4〜7B' : v >= 4 ? '△ 4B' : r >= 8 ? '△ 0.8〜4B(遅め / slow)' : '△ 0.8B';
+    const help = v >= 12 ? '◎ 設計から修正まで相談しやすい / good help' : v >= 8 ? '○ 部品ごとなら実用的 / useful for parts' : v >= 4 ? '△ 短いコードの補助 / short snippets' : '△ 質問と小さな例だけ / small examples';
+    const dev = need => r >= need ? '○ 開発できる / yes' : '△ 重い。' + need + 'GB以上を推奨 / ' + need + 'GB+ advised';
+    const rows = [
+      ['文章の AI / Text AI', ai],
+      ['AI のコード手伝い / AI coding help', help],
+      ['WEBサイト開発 / Web sites', dev(8)],
+      ['PHP + Laravel', dev(8)],
+      ['Python + FastAPI', dev(8)],
+      ['Rust + Poem', dev(8) + (r < 16 ? '(ビルドは遅め / slow builds)' : '')],
+      ['スマホアプリ / Mobile apps', dev(16) + '(iPhone 向けは Mac が必要 / iOS needs a Mac)'],
+      ['画像生成 / Images', v >= 12 ? '◎ 快適 / good' : v >= 8 ? '○ 可能 / yes' : v >= 6 ? '△ 小さい画像なら / small sizes' : v >= 4 ? '△ 軽いモデルで遅い / light models, slow' : '× 実用的でない / not practical'],
+      ['動画生成 / Video', v >= 24 ? '○ 実用的 / yes' : v >= 12 ? '△ 短い動画 / short clips' : v >= 8 ? '△ 短く低画質 / short, low quality' : '× ほぼ無理 / no']
+    ];
+    el('p_out').replaceChildren(...rows.map(([name, text]) => {
+      const tr = document.createElement('tr');
+      for (const t of [name, text]) tr.insertCell().textContent = t;
+      return tr;
+    }));
+  };
+  el('p_vram').onchange = el('p_ram').onchange = show;
+  // Detection only exists in `gtr web`, not on the public guide page.
+  if (['127.0.0.1', 'localhost'].includes(location.hostname)) el('p_auto').hidden = false;
+  el('p_auto').onclick = async () => {
+    const res = await fetch('open_gtr.Gtr/Spec', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'});
+    if (!res.ok) return;
+    const {ram_gib, vram_gib} = await res.json();
+    // Reported sizes are a little under the nominal ones.
+    const pick = (id, gib) => {
+      const fit = [...el(id).options].filter(o => +o.value <= gib + 0.7).pop();
+      el(id).value = (fit || el(id).options[0]).value;
+    };
+    pick('p_ram', ram_gib);
+    pick('p_vram', vram_gib);
+    show();
+  };
+  show();
+})();
+</script>

@@ -230,6 +230,10 @@ async fn assist(UrlPath(method): UrlPath<String>, headers: &HeaderMap, site: Dat
         let models = tokio::task::spawn_blocking(crate::cloud::available).await.unwrap_or_default();
         return reply(StatusCode::OK, json!({ "models": models }));
     }
+    if method == "Spec" {
+        let (ram, vram) = tokio::task::spawn_blocking(crate::link::memory_totals).await.unwrap_or_default();
+        return reply(StatusCode::OK, json!({ "ram_gib": ram, "vram_gib": vram }));
+    }
     if !matches!(method.as_str(), "Chat" | "Translate" | "Search") {
         return fail(StatusCode::NOT_FOUND, "not_found", "no such method".into());
     }
