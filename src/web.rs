@@ -227,7 +227,8 @@ async fn assist(UrlPath(method): UrlPath<String>, headers: &HeaderMap, site: Dat
         return r;
     }
     if method == "CloudModels" {
-        return reply(StatusCode::OK, json!({ "models": crate::cloud::available() }));
+        let models = tokio::task::spawn_blocking(crate::cloud::available).await.unwrap_or_default();
+        return reply(StatusCode::OK, json!({ "models": models }));
     }
     if !matches!(method.as_str(), "Chat" | "Translate" | "Search") {
         return fail(StatusCode::NOT_FOUND, "not_found", "no such method".into());

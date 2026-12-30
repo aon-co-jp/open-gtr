@@ -16,6 +16,81 @@ pub const MODELS: [(&str, &str, f64, f64); 7] = [
     ("claude-fable-5-2", "Fable 5.2", 8.0, 40.0),
 ];
 const MAX_TOKENS: u64 = 8_000;
+const REFRESH: Duration = Duration::from_secs(6 * 3600);
+
+/// The families that follow the provider's newest version: (row in MODELS, id before the version,
+/// id after it). "deepseek-flash" is a name the provider itself moves, so it is not listed.
+const FAMILIES: [(usize, &str, &str); 6] = [
+    (1, "gemini-", "-flash-lite"),
+    (2, "deepseek-v", "-pro"),
+    (3, "gemini-", "-flash"),
+    (4, "claude-sonnet-", ""),
+    (5, "claude-opus-", ""),
+    (6, "claude-fable-", ""),
+];
+
+/// (last check, newer model id found for each row of MODELS).
+static NEWEST: Mutex<(Option<SystemTime>, [Option<String>; 7])> = Mutex::new((None, [const { None }; 7]));
+
+/// [3, 8] for "gemini-3.8-flash". Previews and dated ids do not match.
+fn version(id: &str, before: &str, after: &str) -> Option<Vec<u32>> {
+    let middle = id.strip_prefix(before)?.strip_suffix(after)?;
+    middle.split(['.', '-']).map(|n| n.parse().ok().filter(|n| *n < 100)).collect()
+}
+
+/// The newest id of the family that is above the built in one.
+fn newer(ids: &[String], row: usize, before: &str, after: &str) -> Option<String> {
+    let built_in = version(MODELS[row].0, before, after)?;
+    ids.iter()
+        .filter_map(|id| Some((version(id, before, after)?, id)))
+        .filter(|(v, _)| *v > built_in)
+        .max()
+        .map(|(_, id)| id.clone())
+}
+
+/// Model ids the provider offers right now.
+fn list(provider: Provider) -> Option<Vec<String>> {
+    let key = provider.key()?;
+    let url = match provider {
+        Provider::Anthropic => "https://api.anthropic.com/v1/models?limit=1000",
+        Provider::Gemini => "https://generativelanguage.googleapis.com/v1beta/openai/models",
+        Provider::DeepSeek => "https://api.deepseek.com/models",
+    };
+    let answer: Value = provider.sign(ureq::get(url).timeout(Duration::from_secs(10)), &key).call().ok()?.into_json().ok()?;
+    Some(answer["data"].as_array()?.iter().filter_map(|m| m["id"].as_str()).map(|id| id.trim_start_matches("models/").to_string()).collect())
+}
+
+/// Asks the providers again when the last check is old. A failed check keeps what was known.
+fn refresh() {
+    {
+        let Ok(mut newest) = NEWEST.lock() else { return };
+        if newest.0.is_some_and(|t| t.elapsed().is_ok_and(|e| e < REFRESH)) {
+            return;
+        }
+        newest.0 = Some(SystemTime::now());
+    }
+    for provider in [Provider::Anthropic, Provider::Gemini, Provider::DeepSeek] {
+        let Some(ids) = list(provider) else { continue };
+        let Ok(mut newest) = NEWEST.lock() else { return };
+        for (row, before, after) in FAMILIES.iter().filter(|f| Provider::of(MODELS[f.0].0) == provider) {
+            newest.1[*row] = newer(&ids, *row, before, after);
+        }
+    }
+}
+
+/// (id, label, input price, output price) in use now. The price of a version newer than this
+/// program is not known, so it counts double toward the daily limit.
+fn current() -> Vec<(String, String, f64, f64)> {
+    let newest = NEWEST.lock().map(|n| n.1.clone()).unwrap_or([const { None }; 7]);
+    MODELS
+        .iter()
+        .zip(newest)
+        .map(|(m, id)| match id {
+            Some(id) => (id.clone(), format!("{id} (新・料金は推定 / new, price estimated)"), m.2 * 2.0, m.3 * 2.0),
+            None => (m.0.to_string(), m.1.to_string(), m.2, m.3),
+        })
+        .collect()
+}
 
 /// (day number, dollars spent), all providers together. Kept in memory, so a restart starts again.
 static SPENT: Mutex<(u64, f64)> = Mutex::new((0, 0.0));
@@ -57,16 +132,24 @@ impl Provider {
     fn key(self) -> Option<String> {
         std::env::var(self.key_name()).ok().filter(|k| !k.is_empty())
     }
+
+    fn sign(self, request: ureq::Request, key: &str) -> ureq::Request {
+        match self {
+            Provider::Anthropic => request.set("x-api-key", key).set("anthropic-version", "2023-06-01"),
+            _ => request.set("authorization", &format!("Bearer {key}")),
+        }
+    }
 }
 
 pub fn is_cloud(model: &str) -> bool {
-    MODELS.iter().any(|m| m.0 == model)
+    MODELS.iter().any(|m| m.0 == model) || current().iter().any(|m| m.0 == model)
 }
 
 pub fn available() -> Vec<Value> {
-    MODELS
+    refresh();
+    current()
         .iter()
-        .filter(|m| Provider::of(m.0).key().is_some())
+        .filter(|m| Provider::of(&m.0).key().is_some())
         .map(|m| json!({"id": m.0, "label": m.1, "input": m.2, "output": m.3}))
         .collect()
 }
@@ -89,7 +172,7 @@ fn add(cost: f64) -> Result<f64, String> {
 }
 
 fn price(model: &str, usage: &Value) -> f64 {
-    let Some(m) = MODELS.iter().find(|m| m.0 == model) else { return 0.0 };
+    let Some(m) = current().into_iter().find(|m| m.0 == model) else { return 0.0 };
     let tokens = |k: &str| usage[k].as_u64().unwrap_or(0);
     let (input, output) = if Provider::of(model) == Provider::Anthropic {
         (tokens("input_tokens"), tokens("output_tokens"))
@@ -111,11 +194,7 @@ pub fn ask(model: &str, messages: Vec<Value>) -> Result<(String, String), String
     if add(0.0)? >= daily_limit() {
         return Err("1日の上限に達しました。 / Daily spending limit reached.".into());
     }
-    let request = ureq::post(provider.url()).timeout(Duration::from_secs(600));
-    let request = match provider {
-        Provider::Anthropic => request.set("x-api-key", &key).set("anthropic-version", "2023-06-01"),
-        _ => request.set("authorization", &format!("Bearer {key}")),
-    };
+    let request = provider.sign(ureq::post(provider.url()).timeout(Duration::from_secs(600)), &key);
     let answer: Value = request
         .send_json(json!({"model": model, "max_tokens": MAX_TOKENS, "messages": messages}))
         .map_err(|e| match e {
@@ -160,6 +239,10 @@ mod tests {
         let usage = json!({"prompt_tokens": 2000, "completion_tokens": 1000});
         assert!((price("deepseek-flash", &usage) - 0.0018).abs() < 1e-9);
         assert_eq!(Provider::of("deepseek-v4-pro"), Provider::DeepSeek);
+        let ids: Vec<String> = ["gemini-3.8-flash", "gemini-4.1-flash", "gemini-9.0-flash-preview", "gemini-5.0-flash-lite", "claude-sonnet-4-5-20250929", "claude-sonnet-5-10"].map(String::from).to_vec();
+        assert_eq!(newer(&ids, 3, "gemini-", "-flash").as_deref(), Some("gemini-4.1-flash"));
+        assert_eq!(newer(&ids, 4, "claude-sonnet-", "").as_deref(), Some("claude-sonnet-5-10"));
+        assert_eq!(newer(&ids, 5, "claude-opus-", ""), None);
         assert!(ask("claude-unknown", vec![]).is_err());
     }
 }
