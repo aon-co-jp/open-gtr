@@ -1,1 +1,5 @@
 /target
+node_modules/
+dist/
+*.tgz
+npm/bin/gtr-*

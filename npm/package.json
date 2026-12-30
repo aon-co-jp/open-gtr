@@ -1,0 +1,10 @@
+{
+  "name": "open-gtr",
+  "version": "0.1.0",
+  "description": "Installer wrapper for the gtr native binary",
+  "license": "Apache-2.0",
+  "private": true,
+  "bin": { "gtr": "bin/gtr.js" },
+  "files": ["bin"],
+  "engines": { "node": ">=18" }
+}

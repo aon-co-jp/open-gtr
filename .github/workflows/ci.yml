@@ -19,3 +19,28 @@ jobs:
             target/release/gtr
             target/release/gtr.exe
           retention-days: 14
+  npm:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install && npm run build
+        working-directory: sdk/typescript
+      - uses: actions/download-artifact@v4
+        with:
+          path: bins
+      - run: |
+          cp bins/gtr-ubuntu-latest/gtr npm/bin/gtr-linux-x64
+          cp bins/gtr-windows-latest/gtr.exe npm/bin/gtr-win32-x64.exe
+          chmod +x npm/bin/gtr-linux-x64
+          npm pack ./npm
+          npm pack ./sdk/typescript
+          node npm/bin/gtr.js help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gtr-npm
+          path: '*.tgz'
+          retention-days: 14

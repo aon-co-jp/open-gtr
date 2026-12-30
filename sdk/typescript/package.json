@@ -1,0 +1,13 @@
+{
+  "name": "open-gtr-sdk",
+  "version": "0.1.0",
+  "description": "TypeScript client for a running `gtr web` server",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": { "build": "tsc" },
+  "devDependencies": { "typescript": "^5" }
+}

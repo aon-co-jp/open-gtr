@@ -21,6 +21,9 @@
 - `gtr web`: http://127.0.0.1:8199 に画面を開きます。画像・動画・3D・音声だけを実行でき、ファイルは起動したフォルダー内に限ります。このPC内専用で、ログインはありません。
 - `gtr goose`: goose をそのまま呼びます。モデルの設定は goose 側で行います。
 
+## 構成
+本体は Rust のネイティブ実装です。`npm/` は配布の入口、`sdk/typescript/` は `gtr web` を呼ぶ TypeScript SDK です。npm には公開していません(CI が `.tgz` を作ります)。コマンドの隔離(サンドボックス)は Codex の機能を使っていて、gtr 独自の隔離はありません。
+
 **正直な注意**
 - 有料版の Codex や Claude と同じ性能にはなりません。性能は選ぶモデルと PC の GPU で決まります。
 - 画像・動画・3D生成は、事実上、性能の高い GPU が必要です。
@@ -40,6 +43,9 @@
 - `gtr debug` / `gtr audit` run Codex in the `workspace-write` sandbox to fix failing builds and tests, or vulnerable code and dependencies. Review with `git diff`.
 - `gtr web` serves a Poem UI on 127.0.0.1:8199 for the media commands only, with files limited to the start folder. No login; this PC only.
 - `gtr goose` passes through to goose.
+
+## Layout
+The core is native Rust. `npm/` is the install wrapper and `sdk/typescript/` calls `gtr web`. Nothing is published to npm (CI builds `.tgz` files). Sandboxing is Codex's; gtr adds none of its own.
 
 ## Build
     cargo build --release
