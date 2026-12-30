@@ -77,7 +77,7 @@ The core is native Rust. `npm/` is the install wrapper and `sdk/typescript/` cal
 - `gtr web`: 画面でチャット・翻訳・検索・GGUF の UPLOAD。チャットと翻訳は Ollama、検索は aruaru-search(4610番)が必要。
 - 公開する場合は `GTR_PUBLIC_HOSTS`(例 `easy-web.tokyo,runo.tokyo`)、`GTR_LOGIN_EMAILS`(ログインできるアドレス)、`GTR_SMTP_URL`、`GTR_MAIL_FROM` を設定。ワンタイムパスワードをメールで送る。
 - `gtr api`: 他のプログラム用(`aruaru_llm.Llm/` の GenerateQwen・Chat・Translate・Rerank・Search)。この PC 内専用で、公開しない。
-- Claude(任意・有料): サーバーに `ANTHROPIC_API_KEY` を設定すると、画面のチャットと翻訳で Sonnet 5.6・Opus 5.6・Fable 5.2 を選べる。1日の上限は `GTR_CLAUDE_DAILY_USD`(既定 2 ドル、再起動で 0 に戻る)。`gtr api` からは使えない。実際の API 呼び出しは未確認。
+- クラウドのモデル(任意・有料): サーバーに `ANTHROPIC_API_KEY`・`GEMINI_API_KEY`・`DEEPSEEK_API_KEY` を設定したものだけ、画面のチャットと翻訳で選べる(Claude、Gemini、DeepSeek)。1日の上限は合計で `GTR_CLOUD_DAILY_USD`(既定 2 ドル、再起動で 0 に戻る)。入力は選んだ会社へ送られる(DeepSeek は中国の会社)。`gtr api` からは使えない。実際の API 呼び出しは未確認。
 - `gtr models`: おすすめのローカル LLM の一覧・導入(`--download-ok`)・GGUF の登録。
 - ほかに Runtime・Classify・Ocr(tesseract が必要)・SearchRaw・KnowledgeSearch(`GTR_KNOWLEDGE` の jsonl)・QwenSelect・QwenInstall(`GTR_ALLOW_DOWNLOAD=1` のときだけ)・ChatProvidersCompletePriority。aruaru-llm と同じ 4600 番なので、呼び出し側は aruaru-llm を止めて `gtr api` を起動すれば切り替わる。
 - 実際のモデルとメールサーバーでの動作は未確認。

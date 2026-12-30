@@ -69,10 +69,10 @@ pub fn complete(prompt: &str, max_tokens: u64) -> Result<String, String> {
     v["choices"][0]["message"]["content"].as_str().map(str::to_string).ok_or_else(|| "no text in the answer".into())
 }
 
-/// Sends to the local model, or to Claude when the web page chose one.
+/// Sends to the local model, or to a cloud model when the web page chose one.
 fn talk(request: &Value, messages: Vec<Value>, max_tokens: u64) -> Result<(String, String, Option<String>), String> {
-    match request["model"].as_str().filter(|m| m.starts_with("claude-")) {
-        Some(model) => crate::claude::ask(model, messages).map(|(text, cost)| (text, model.to_string(), Some(cost))),
+    match request["model"].as_str().filter(|m| crate::cloud::is_cloud(m)) {
+        Some(model) => crate::cloud::ask(model, messages).map(|(text, cost)| (text, model.to_string(), Some(cost))),
         None => {
             let v = call("/chat/completions", json!({"model": chat_model(), "messages": messages, "max_tokens": max_tokens, "stream": false}))?;
             let text = v["choices"][0]["message"]["content"].as_str().ok_or("no text in the answer")?;
