@@ -682,7 +682,7 @@ dependencies = [
 [[package]]
 name = "rjson"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RJSON?rev=a9b478d17c7541a1884ae3d16e80b961d687a11c#a9b478d17c7541a1884ae3d16e80b961d687a11c"
+source = "git+https://github.com/aon-co-jp/RJSON?rev=fb3d89091d5c5f1401ac5093f23e61b033d7aa05#fb3d89091d5c5f1401ac5093f23e61b033d7aa05"
 dependencies = [
  "serde",
  "serde_json",
