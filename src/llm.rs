@@ -15,11 +15,11 @@ pub const CATALOG: [(&str, &str, &str); 6] = [
     ("bge-m3", "未確認", "検索の並べ替え用の埋め込み / embeddings"),
 ];
 
-fn setting(name: &str, default: &str) -> String {
+pub fn setting(name: &str, default: &str) -> String {
     std::env::var(name).ok().filter(|v| !v.is_empty()).unwrap_or_else(|| default.to_string())
 }
 
-fn call(path: &str, body: Value) -> Result<Value, String> {
+pub fn call(path: &str, body: Value) -> Result<Value, String> {
     ureq::post(&format!("{}{path}", setting("GTR_LLM_URL", "http://127.0.0.1:11434/v1")))
         .timeout(Duration::from_secs(600))
         .send_json(body)
@@ -28,23 +28,54 @@ fn call(path: &str, body: Value) -> Result<Value, String> {
         .map_err(|e| e.to_string())
 }
 
-fn chat_model() -> String {
-    setting("GTR_LLM_MODEL", "qwen3.5:9b")
+static SELECTED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub fn select(model: &str) {
+    if let Ok(mut s) = SELECTED.lock() {
+        *s = Some(model.to_string());
+    }
 }
 
-fn complete(prompt: &str, max_tokens: u64) -> Result<String, String> {
+pub fn chat_model() -> String {
+    SELECTED.lock().ok().and_then(|s| s.clone()).unwrap_or_else(|| setting("GTR_LLM_MODEL", "qwen3.5:9b"))
+}
+
+pub fn embeddings(input: Vec<String>) -> Result<(Vec<Vec<f64>>, String), String> {
+    let model = setting("GTR_EMBED_MODEL", "bge-m3");
+    let count = input.len();
+    let v = call("/embeddings", json!({"model": model, "input": input}))?;
+    let vectors: Vec<Vec<f64>> = v["data"]
+        .as_array()
+        .map(|a| a.iter().map(|d| d["embedding"].as_array().map(|e| e.iter().filter_map(Value::as_f64).collect()).unwrap_or_default()).collect())
+        .unwrap_or_default();
+    if vectors.len() != count {
+        return Err("the embedding answer is incomplete".into());
+    }
+    Ok((vectors, model))
+}
+
+pub fn search(q: &str, n: u64) -> Result<Value, String> {
+    ureq::post(&setting("GTR_SEARCH_URL", "http://127.0.0.1:4610/aruaru_search.Search/Search"))
+        .timeout(Duration::from_secs(40))
+        .send_json(json!({"q": q, "n": n}))
+        .map_err(|e| format!("aruaru-search did not answer: {e}"))?
+        .into_json()
+        .map_err(|e| e.to_string())
+}
+
+pub fn complete(prompt: &str, max_tokens: u64) -> Result<String, String> {
     let body = json!({"model": chat_model(), "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "stream": false});
     let v = call("/chat/completions", body)?;
     v["choices"][0]["message"]["content"].as_str().map(str::to_string).ok_or_else(|| "no text in the answer".into())
 }
 
-fn cosine(a: &[f64], b: &[f64]) -> f64 {
+pub fn cosine(a: &[f64], b: &[f64]) -> f64 {
     let dot: f64 = a.iter().zip(b).map(|(x, y)| x * y).sum();
     let norm = |v: &[f64]| v.iter().map(|x| x * x).sum::<f64>().sqrt();
     dot / (norm(a) * norm(b)).max(1e-12)
 }
 
-fn text<'a>(v: &'a Value, key: &str, max: usize) -> Result<&'a str, String> {
+pub fn text<'a>(v: &'a Value, key: &str, max: usize) -> Result<&'a str, String> {
     let s = v[key].as_str().map(str::trim).unwrap_or("");
     if s.is_empty() || s.chars().count() > max {
         return Err(format!("{key} must be 1 to {max} characters"));
@@ -80,15 +111,7 @@ pub fn handle(method: &str, request: &Value) -> Result<Value, (bool, String)> {
             }
             let mut input = vec![query.to_string()];
             input.extend(docs);
-            let model = setting("GTR_EMBED_MODEL", "bge-m3");
-            let v = call("/embeddings", json!({"model": model, "input": input})).map_err(down)?;
-            let vectors: Vec<Vec<f64>> = v["data"]
-                .as_array()
-                .map(|a| a.iter().map(|d| d["embedding"].as_array().map(|e| e.iter().filter_map(Value::as_f64).collect()).unwrap_or_default()).collect())
-                .unwrap_or_default();
-            if vectors.len() != input.len() {
-                return Err(down("the embedding answer is incomplete".into()));
-            }
+            let (vectors, model) = embeddings(input).map_err(down)?;
             let scores: Vec<f64> = vectors[1..].iter().map(|d| cosine(&vectors[0], d)).collect();
             Ok(json!({"scores": scores, "engine": model}))
         }
@@ -113,15 +136,9 @@ pub fn handle(method: &str, request: &Value) -> Result<Value, (bool, String)> {
         "Search" => {
             let q = text(request, "q", 300).map_err(bad)?;
             let n = request["n"].as_u64().unwrap_or(8).clamp(1, 20);
-            let url = setting("GTR_SEARCH_URL", "http://127.0.0.1:4610/aruaru_search.Search/Search");
-            ureq::post(&url)
-                .timeout(Duration::from_secs(40))
-                .send_json(json!({"q": q, "n": n}))
-                .map_err(|e| down(format!("aruaru-search did not answer: {e}")))?
-                .into_json()
-                .map_err(|e| down(e.to_string()))
+            search(q, n).map_err(down)
         }
-        _ => Err(bad("open-gtr does not provide this method yet".into())),
+        other => crate::compat::handle(other, request),
     }
 }
 
@@ -129,7 +146,7 @@ pub fn model_name_ok(name: &str) -> bool {
     !name.is_empty() && name.len() <= 80 && !name.starts_with('-') && name.chars().all(|c| c.is_ascii_alphanumeric() || "._-:".contains(c))
 }
 
-fn ollama(args: &[&str]) -> Result<(), String> {
+pub fn ollama(args: &[&str]) -> Result<(), String> {
     let status = Command::new("ollama").args(args).status().map_err(|e| format!("cannot start ollama (install it first): {e}"))?;
     status.success().then_some(()).ok_or_else(|| format!("ollama ended with {status}"))
 }
@@ -181,7 +198,7 @@ mod tests {
     fn bad_requests_are_refused_before_any_model_is_called() {
         assert!(matches!(handle("GenerateQwen", &json!({})), Err((true, _))));
         assert!(matches!(handle("Rerank", &json!({"query": "q", "documents": []})), Err((true, _))));
-        assert!(matches!(handle("Ocr", &json!({})), Err((true, _))));
+        assert!(matches!(handle("NoSuch", &json!({})), Err((true, _))));
         assert!(model_name_ok("qwen3.5:9b") && !model_name_ok("-x") && !model_name_ok("a b"));
         assert!(command(&["install".into(), "qwen3.5:9b".into()]).is_err());
         assert!((cosine(&[1.0, 0.0], &[2.0, 0.0]) - 1.0).abs() < 1e-12);

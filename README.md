@@ -78,4 +78,5 @@ The core is native Rust. `npm/` is the install wrapper and `sdk/typescript/` cal
 - 公開する場合は `GTR_PUBLIC_HOSTS`(例 `easy-web.tokyo,runo.tokyo`)、`GTR_LOGIN_EMAILS`(ログインできるアドレス)、`GTR_SMTP_URL`、`GTR_MAIL_FROM` を設定。ワンタイムパスワードをメールで送る。
 - `gtr api`: 他のプログラム用(`aruaru_llm.Llm/` の GenerateQwen・Chat・Translate・Rerank・Search)。この PC 内専用で、公開しない。
 - `gtr models`: おすすめのローカル LLM の一覧・導入(`--download-ok`)・GGUF の登録。
-- 未移植: Classify・Ocr・KnowledgeSearch・SearchRaw ほか。実際のモデルとメールサーバーでの動作は未確認。
+- ほかに Runtime・Classify・Ocr(tesseract が必要)・SearchRaw・KnowledgeSearch(`GTR_KNOWLEDGE` の jsonl)・QwenSelect・QwenInstall(`GTR_ALLOW_DOWNLOAD=1` のときだけ)・ChatProvidersCompletePriority。aruaru-llm と同じ 4600 番なので、呼び出し側は aruaru-llm を止めて `gtr api` を起動すれば切り替わる。
+- 実際のモデルとメールサーバーでの動作は未確認。

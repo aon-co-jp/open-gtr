@@ -2,6 +2,7 @@
 //! Nothing is bundled; each tool is installed by the user and keeps its own license.
 mod auth;
 mod check;
+mod compat;
 mod link;
 mod llm;
 mod plan;
