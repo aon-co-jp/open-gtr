@@ -26,6 +26,14 @@ const DEV='You help build a software project (web site, mobile app, device drive
 const LEARN=' Teach while building: before each step explain what and why in simple words, give the learner a small part to try, and check it before going on.';
 const NAMES={en:'英会話',code:'プログラミング'};
 function links(s){for(const[t,u]of[['VS Code','https://code.visualstudio.com/download'],['open-gtr の拡張(.vsix)','https://github.com/aon-co-jp/open-gtr/releases/latest']]){const a=document.createElement('a');a.textContent=t;a.href=u;a.target='_blank';a.rel='noopener';s.append(' ',a);}}
+/* Text of pasted https pages. The browser reads them, and only where the other site allows it. */
+async function pages(t){let out='';for(const u of(t.match(/https:\/\/[\x21-\x7e]+/g)||[]).slice(0,3)){
+ try{const r=await fetch(u,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)}),type=r.headers.get('content-type')||'';
+  if(!r.ok||!/^text\/|json|xml/.test(type))throw 0;let body=await r.text();
+  if(/html/.test(type)){const d=new DOMParser().parseFromString(body,'text/html');d.querySelectorAll('script,style,nav,footer').forEach(e=>e.remove());body=d.body.textContent.replace(/\s*\n\s*/g,'\n');}
+  out+=`\n\n--- ${u} ---\n${body.slice(0,60000)}`;}
+ catch{out+=`\n\n(${u} could not be read. Do not guess what it says; ask the user to paste or attach it.)`;add('open-gtr','この URL は読めませんでした。本文を貼り付けるか添付してください: '+u);}}
+ return out;}
 function talk(t){const q=t.normalize('NFKC').toLowerCase().replace(/[\s。.!?]+$/,'');
  if(lesson&&/^(終了|やめる|おわり|stop|end)$/.test(q)){add('あなた / You',t);add('open-gtr',NAMES[lesson]+'レッスンを終了しました。');lesson='';return true;}
  if(asked){const want=asked;asked='';
@@ -57,6 +65,7 @@ $('fm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{
   if(SKIP.test(path)||f.size>2e5){left++;continue;}const t=await f.text();if(t.includes('\0')||total+t.length>2e5){left++;continue;}
   total+=t.length;text+=`\n\n--- ${path} ---\n${t}`;names.push(path);}
  if(left)say(left+' 件は読みませんでした / files skipped');
+ text+=await pages($('tx').value);
  if(!text&&!images.length)return;
  const msg={role:'user',content:start?NAMES[lesson]+'レッスンを始めてください。Start the lesson.':text};start=false;if(images.length)msg.images=images;
  add('あなた / You',$('tx').value+(names.length?` [${names.slice(0,20).join(', ')}${names.length>20?' …':''}]`:''));const out=add($('md').value,'…');
