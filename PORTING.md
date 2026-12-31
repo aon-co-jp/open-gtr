@@ -29,3 +29,4 @@
 - 2026-12-31 追記: 半導体回路の設計(Ollama、言語選択、資料添付)と形式を選ぶダウンロード(.gds .oas .lef .def .v .sv .vhd .sch .sp .cir .net .edif .pdf .png .jpg など)を追加。模擬モデルで確認、実モデルと EDA ツールでは未確認。 / Added semiconductor circuit design with a download format picker. Checked with a mocked model only.
 - 2026-12-31 追記: 添付欄に複数ファイル・複数フォルダーの追加、一覧と削除、ZIP保存を追加。変換は複数まとめて ZIP、回路の形式も複数まとめて ZIP。 / Attach fields take several files and folders and can save them as ZIP; batch convert and multi-format circuit export download as ZIP.
   - 保存は一覧で選び、ZIP・1つずつ・フォルダーのまま(対応ブラウザ)から選択。チャットの複数コードもファイルとして保存。 / Pick from a list and save as ZIP, one by one, or keep folders; chat code blocks save as files.
+- 2026-12-31 追記: 祝詞の声に独自の「高く澄んだ浮遊感」を追加(誰の声も真似ない加工)。 / Added an original airy chant voice (imitates no one).

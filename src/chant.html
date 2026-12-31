@@ -1,12 +1,12 @@
 <h2>ヒューマン ブレイン サイバネティクス / Human Brain Cybernetics</h2>
-<p><button type="button" data-v="m" aria-pressed="true">男性(祈祷師風)/ Male (mystic)</button> <button type="button" data-v="f" aria-pressed="false">女性(巫女さん風)/ Female (shrine maiden)</button></p>
+<p><button type="button" data-v="m" aria-pressed="true">男性(祈祷師風)/ Male (mystic)</button> <button type="button" data-v="f" aria-pressed="false">女性(巫女さん風)/ Female (shrine maiden)</button> <button type="button" data-v="s" aria-pressed="false">女性(高く澄んだ浮遊感)/ Female (airy)</button></p>
 <p><button type="button" id="cplay">▶ 音声再生 / Play</button> <button type="button" id="cstop">■ STOP</button> <button type="button" id="conoff" aria-pressed="true">🔊 音声 ON / Voice ON</button> <button type="button" id="bonoff" aria-pressed="true">🎵 BGM ON</button>
 <br><label>声の音量 / Voice volume <input type="range" id="cvol" min="0" max="100" value="70" style="vertical-align:middle"></label><br><label>BGM の音量 / Music volume <input type="range" id="cbgm" min="0" max="100" value="40" style="vertical-align:middle"></label> <span id="cst" role="status"></span></p>
 <details><summary>人の声を使う(録音・ファイル)/ Use a human voice (record or file)</summary>
 <p>上で選んだ側(男性か女性)の声を差し替えます。このブラウザだけに保存し、サーバーには送りません。<br>Replaces the voice selected above. Kept in this browser only; nothing is uploaded.</p>
 <p>読む言葉 / Say: ヒューマン ブレイン サイバネティクス サイババ・ババババババババババババー ×3</p>
 <p><button type="button" id="crec">● 録音 / Record</button> <label>音声ファイル / Audio file <input type="file" id="cfile" accept="audio/*"></label> <button type="button" id="cdef">合成音声に戻す / Use synthetic voice</button> <span id="cown" role="status"></span></p></details>
-<p><small>STOP を押すまで繰り返します。声は合成音声です(HTS voice "NIT ATR503 M001"、© 名古屋工業大学・東京工業大学、CC BY 3.0 を加工。女性の声は高く加工したもの)。<br>Repeats until you press STOP. Synthetic voice made from the HTS voice "NIT ATR503 M001" (© Nagoya Institute of Technology and Tokyo Institute of Technology, CC BY 3.0), modified; the female voice is pitched up.</small></p>
+<p><small>STOP を押すまで繰り返します。声は合成音声です(HTS voice "NIT ATR503 M001"、© 名古屋工業大学・東京工業大学、CC BY 3.0 を加工。女性の声は高く加工したもの。浮遊感の声はさらに重ね声と残響を加えた独自の声で、特定の人やキャラクターを真似たものではありません)。<br>Repeats until you press STOP. Synthetic voice made from the HTS voice "NIT ATR503 M001" (© Nagoya Institute of Technology and Tokyo Institute of Technology, CC BY 3.0), modified; the female voice is pitched up; the airy voice adds chorus and reverb and imitates no particular person or character.</small></p>
 <style>[data-v][aria-pressed=true]{background:#0a7fd0;color:#fff}</style>
 <script>
 (()=>{
@@ -24,16 +24,23 @@ function music(){const echo=ctx.createDelay(1),back=ctx.createGain(),low=ctx.cre
  const scale=[293.7,311.1,370,392,440,466.2,554.4,587.3];
  (function bell(){const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.frequency.value=scale[Math.random()*scale.length|0];g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+2.2);
   o.connect(g);g.connect(master);g.connect(echo);o.start(t);o.stop(t+2.3);timer=setTimeout(bell,700+Math.random()*1800);})();}
+/* An original airy voice, imitating no one: higher, thinner, doubled by a slow chorus, in a long hall. */
+function airy(s,speech,delay){if(!own.s)s.playbackRate.value=1.12;
+ const thin=ctx.createBiquadFilter(),air=ctx.createBiquadFilter(),mix=ctx.createGain();thin.type='highpass';thin.frequency.value=260;air.type='highshelf';air.frequency.value=4200;air.gain.value=6;s.connect(thin).connect(air);air.connect(mix);
+ for(const[time,depth,rate]of[[.018,.003,.23],[.029,.004,.31]]){const d=ctx.createDelay(.1),g=ctx.createGain(),lfo=ctx.createOscillator(),amt=ctx.createGain();d.delayTime.value=time;amt.gain.value=depth;g.gain.value=.55;lfo.frequency.value=rate;lfo.connect(amt).connect(d.delayTime);air.connect(d).connect(g).connect(mix);lfo.start();nodes.push(lfo);}
+ const hall=ctx.createConvolver(),wet=ctx.createGain(),n=ctx.sampleRate*3|0,ir=ctx.createBuffer(2,n,ctx.sampleRate);
+ for(let c=0;c<2;c++){const a=ir.getChannelData(c);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n)**3;}
+ hall.buffer=ir;wet.gain.value=.45;mix.connect(hall).connect(wet).connect(speech);return mix;}
 async function play(){stop();const mine=turn,voice=who;
  ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();say('読み込み中 / Loading…');
- try{if(!clips[voice]){let data=own[voice]||await store(voice);if(!data){const r=await fetch('/chant-'+voice+'.mp3');if(!r.ok)throw r.status;data=await r.blob();}clips[voice]=await ctx.decodeAudioData(await data.arrayBuffer());}}
+ try{if(!clips[voice]){let data=own[voice]||await store(voice);if(!data){const r=await fetch('/chant-'+(voice==='s'?'f':voice)+'.mp3');if(!r.ok)throw r.status;data=await r.blob();}clips[voice]=await ctx.decodeAudioData(await data.arrayBuffer());}}
  catch(x){say('再生できません / Cannot play: '+x);return;}
  if(mine!==turn)return;
  master=ctx.createGain();master.gain.value=bon?level('cbgm'):0;master.connect(ctx.destination);music();
  speech=ctx.createGain();speech.gain.value=on?level('cvol'):0;speech.connect(ctx.destination);
  /* the echo of the voice */
  const delay=ctx.createDelay(1),again=ctx.createGain();delay.delayTime.value=.28;again.gain.value=.48;delay.connect(again).connect(delay);delay.connect(speech);
- const s=ctx.createBufferSource();s.buffer=clips[voice];s.loop=true;s.connect(speech);s.connect(delay);s.start(ctx.currentTime+.6);nodes.push(s);say('再生中 / Playing');}
+ const s=ctx.createBufferSource();s.buffer=clips[voice];s.loop=true;const out=voice==='s'?airy(s,speech,delay):s;out.connect(speech);out.connect(delay);s.start(ctx.currentTime+.6);nodes.push(s);say('再生中 / Playing');}
 /* A recording or file of a real person replaces the synthetic voice, in this browser only. */
 const own={};
 function store(k,v){return new Promise(ok=>{try{const o=indexedDB.open('gtr-voice',1);o.onupgradeneeded=()=>o.result.createObjectStore('v');o.onerror=()=>ok(null);
@@ -41,7 +48,7 @@ function store(k,v){return new Promise(ok=>{try{const o=indexedDB.open('gtr-voic
 const told=t=>$('cown').textContent=t;
 async function use(k,blob){if(blob){if(blob.size>10e6){told('10MB まで / Up to 10MB');return;}
   try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();await ctx.decodeAudioData(await blob.arrayBuffer());}catch(e){told('この音声は読めません / Cannot read this audio');return;}}
- own[k]=blob;delete clips[k];await store(k,blob);told((k==='m'?'男性 / Male: ':'女性 / Female: ')+(blob?'人の声を使います / using your audio':'合成音声 / synthetic'));if(master&&who===k)play();}
+ own[k]=blob;delete clips[k];await store(k,blob);told(({m:'男性 / Male: ',f:'女性 / Female: ',s:'浮遊感 / Airy: '})[k]+(blob?'人の声を使います / using your audio':'合成音声 / synthetic'));if(master&&who===k)play();}
 let rec;
 $('crec').onclick=async()=>{if(rec){rec.stop();return;}stop();const k=who;
  try{const mic=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];rec=new MediaRecorder(mic);
