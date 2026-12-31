@@ -37,3 +37,4 @@
 - 2026-12-31 追記: 車両CADに気筒数・排気量・燃料・2WD/4WD・8輪・トラック/バス・2台連結・自動運転センサー配置を追加。 / Vehicle CAD: cylinders, displacement, fuel, drive, eight wheels, trucks and buses, coupled units, automated driving sensor layout.
 - 2026-12-31 追記: ドア(なし・1〜6・前開き・スライド・ガルウィング)を指定可能に。 / Door options added.
 - 2026-12-31 追記: 上下層連結の制振ビル(積層ゴム・オイルダンパー・ストッパー・風揺れ固定ジャッキ、同調の目安値)を CAD に追加。 / Added an upper-lower coupled damping tower with rough tuning values.
+- 2026-12-31 追記: 祝詞ミックスの初音ミク動画の下に Facebook リールを追加。 / Added a Facebook reel under the Miku video.
