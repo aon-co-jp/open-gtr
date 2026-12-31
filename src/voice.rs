@@ -7,7 +7,10 @@ pub const MAX_SAMPLES: u32 = 7;
 pub const SAMPLE_LIMIT: usize = 20 << 20;
 const MAX_VOICES: usize = 50;
 const MAX_PHRASES: usize = 100;
-const EXTENSIONS: &[&str] = &["wav", "mp3", "m4a", "ogg", "flac", "webm", "aac"];
+const EXTENSIONS: &[&str] = &[
+    "wav", "mp3", "m4a", "ogg", "opus", "flac", "webm", "aac", "wma", "aiff", "aif",
+    "mp4", "m4v", "mov", "mkv", "avi", "wmv", "flv", "mpg", "mpeg", "3gp", "ts",
+];
 
 #[derive(Serialize, Deserialize, Default)]
 pub struct Voice {
@@ -75,7 +78,7 @@ impl Store {
             return Err("音声ファイルは7本までです".into());
         }
         if !EXTENSIONS.contains(&ext.as_str()) || data.is_empty() || data.len() > SAMPLE_LIMIT {
-            return Err("音声ファイル(20MBまで)を選んでください".into());
+            return Err("音声か動画のファイル(20MBまで)を選んでください".into());
         }
         let dir = self.folder(id)?;
         for e in EXTENSIONS {
@@ -132,7 +135,7 @@ mod tests {
         assert!(store.create("a", false).is_err());
         let id = store.create("声", true).unwrap();
         for i in 1..=7 {
-            store.add_sample(&id, i, "WAV", b"x").unwrap();
+            store.add_sample(&id, i, ["WAV", "mp4", "opus", "mov", "mkv", "mp3", "webm"][i as usize - 1], b"x").unwrap();
         }
         assert!(store.add_sample(&id, 8, "wav", b"x").is_err());
         assert!(store.add_sample(&id, 1, "exe", b"x").is_err());

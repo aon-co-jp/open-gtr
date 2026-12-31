@@ -11,10 +11,10 @@
 <button id="enter">ログイン</button>
 </section>
 <section id="panel" hidden>
-<h2>声の登録(音声ファイル 7本まで)</h2>
+<h2>声の登録(音声か動画(MP4など)を7本まで、1本20MBまで)</h2>
 <p>声と音声ファイルは、削除するまでこのサーバーに保存されます。</p>
 <input id="name" maxlength="60" placeholder="声の名前">
-<input id="files" type="file" accept="audio/*" multiple>
+<input id="files" type="file" accept="audio/*,video/*,.opus,.mkv,.flv,.wmv,.ts" multiple>
 <label><input id="consent" type="checkbox"> 自分の声、または本人の許可を得た声です</label>
 <button id="create">アップロードして登録</button>
 <h2>読み上げる言葉</h2>
@@ -50,7 +50,7 @@ $('send').onclick=run(async()=>say((await call('AdminRequestCode',{email:$('emai
 $('enter').onclick=run(async()=>{await call('AdminVerifyCode',{email:$('email').value,code:$('code').value});await load()});
 $('create').onclick=run(async()=>{
  const f=[...$('files').files];
- if(!f.length||f.length>7)throw new Error('音声ファイルを1〜7本選んでください');
+ if(!f.length||f.length>7)throw new Error('音声か動画を1〜7本選んでください');
  if(!$('consent').checked)throw new Error('声の許可にチェックしてください');
  const {id}=await call('AdminCreateVoice',{name:$('name').value,consent:true});
  say('アップロード中…');
