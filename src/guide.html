@@ -25,6 +25,14 @@ Images, audio and video convert too. In the downloaded app: Office files and web
 </ul>
 <!--CHAT-->
 <!--VIDEO-->
+<h2>スマホ・タブレットから自分の PC で変換 / Convert on your own PC from a phone</h2>
+<p>変換は自分の PC が行います。ほかの人の PC にファイルは送りません。/ Your own PC does the work; files never go to anyone else.</p>
+<ol>
+<li>PC とスマホに <a href="https://tailscale.com/download">Tailscale</a> を入れ、同じアカウントでつなぎます。/ Install Tailscale on both and sign in with the same account.</li>
+<li>PC で <code>tailscale serve 8199</code> を実行し、表示されたホスト名(…ts.net)を控えます。/ Run it on the PC and note the host name.</li>
+<li>PC の環境変数を設定します。/ Set on the PC: <code>GTR_PUBLIC_HOSTS</code>(そのホスト名 / that name)、<code>GTR_LOGIN_EMAILS</code>(自分のメール / your address)、<code>GTR_SMTP_URL</code>・<code>GTR_MAIL_FROM</code>(ワンタイムパスワードを送るメールサーバー / mail server for the one time password)。パスワードは PC にだけ書き、チャットに貼らないでください。/ Keep the mail password on the PC only.</li>
+<li>PC で <code>gtr web</code> を起動し、スマホで <code>https://ホスト名/</code> を開いて、メールに届くコードでログインします。/ Start it, open the address on the phone, log in with the mailed code.</li>
+</ol>
 <h2>使い方 / How to use</h2>
 <ol>
 <li><a href="https://ollama.com/download">Ollama</a> を入れる / Install Ollama.</li>

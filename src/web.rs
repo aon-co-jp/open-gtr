@@ -180,21 +180,23 @@ async fn run(headers: &HeaderMap, site: Data<&Arc<Site>>, body: poem::Body) -> R
 const CONVERT_LIMIT: u64 = 2 << 30;
 
 /// Converts an uploaded file, or a web address, and sends the result back.
-/// Only for this PC: a web page shown to others must not make this PC fetch addresses.
+/// Also from the owner's phone or tablet (guard: only the listed addresses can log in).
+/// Over another host name, web addresses are refused: nobody there may make this PC fetch them.
 #[handler]
 async fn convert(headers: &HeaderMap, site: Data<&Arc<Site>>, body: poem::Body) -> Response {
     if let Err(r) = guard(headers, &site, "application/octet-stream") {
         return r;
     }
-    if !site.public_hosts.is_empty() {
-        return fail(StatusCode::FORBIDDEN, "permission_denied", "conversion works only on your own PC".into());
-    }
+    let remote = site.public_hosts.iter().any(|h| h == value(headers, "host"));
     let bad = |m: String| fail(StatusCode::BAD_REQUEST, "invalid_argument", m);
     let from = value(headers, "x-from").to_ascii_lowercase();
     let to = value(headers, "x-to").to_string();
     let plain = |s: &str| (1..=5).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric());
     if !plain(&from) || !plain(&to) {
         return bad("bad file type".into());
+    }
+    if remote && from == "url" {
+        return bad("web addresses can be converted only on the PC itself".into());
     }
     let number = |name, default| value(headers, name).parse().unwrap_or(default);
     let paper = value(headers, "x-paper");
