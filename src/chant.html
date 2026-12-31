@@ -1,4 +1,5 @@
 <h2>ヒューマン ブレイン サイバネティクス / Human Brain Cybernetics</h2>
+<p id="ny" hidden style="font-size:1.15em;font-weight:bold">新年あけましておめでとう御座います。サイバーババババババババババー。サイバーババババババババババー。サイバーババババババババババー。</p>
 <p><button type="button" data-v="m" aria-pressed="true">男性(祈祷師風)/ Male (mystic)</button> <button type="button" data-v="f" aria-pressed="false">女性(巫女さん風)/ Female (shrine maiden)</button> <button type="button" data-v="s" aria-pressed="false">女性(高く澄んだ浮遊感)/ Female (airy)</button></p>
 <p><button type="button" id="cplay">▶ 音声再生 / Play</button> <button type="button" id="cstop">■ STOP</button> <button type="button" id="conoff" aria-pressed="true">🔊 音声 ON / Voice ON</button> <button type="button" id="bonoff" aria-pressed="true">🎵 BGM ON</button>
 <br><label>声の音量 / Voice volume <input type="range" id="cvol" min="0" max="100" value="70" style="vertical-align:middle"></label><br><label>BGM の音量 / Music volume <input type="range" id="cbgm" min="0" max="100" value="40" style="vertical-align:middle"></label> <span id="cst" role="status"></span></p>
@@ -13,6 +14,9 @@
 const $=i=>document.getElementById(i),say=t=>$('cst').textContent=t,clips={};
 let ctx,master,speech,nodes=[],timer,who='m',turn=0;
 let on=true,bon=true;
+/* 1 to 3 January, Japan time, every year: the New Year greeting. */
+const NY=(()=>{const d=new Date(Date.now()+9*3600e3);return d.getUTCMonth()===0&&d.getUTCDate()<=3;})();
+$('ny').hidden=!NY;
 const level=id=>($(id).value/100)**1.6;
 function stop(){turn++;clearTimeout(timer);for(const n of nodes){try{n.stop();}catch{}}nodes=[];if(master){master.disconnect();speech.disconnect();master=speech=null;}say('');}
 function osc(type,freq,gain,to){const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=freq;g.gain.value=gain;o.connect(g).connect(to);o.start();nodes.push(o);return{o,g};}
@@ -33,7 +37,7 @@ function airy(s,speech,delay){if(!own.s)s.playbackRate.value=1.12;
  hall.buffer=ir;wet.gain.value=.45;mix.connect(hall).connect(wet).connect(speech);return mix;}
 async function play(){stop();const mine=turn,voice=who;
  ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();say('読み込み中 / Loading…');
- try{if(!clips[voice]){let data=own[voice]||await store(voice);if(!data){const r=await fetch('/chant-'+(voice==='s'?'f':voice)+'.mp3');if(!r.ok)throw r.status;data=await r.blob();}clips[voice]=await ctx.decodeAudioData(await data.arrayBuffer());}}
+ try{if(!clips[voice]){let data=own[voice]||await store(voice);if(!data){const r=await fetch((NY?'/newyear-':'/chant-')+(voice==='s'?'f':voice)+'.mp3');if(!r.ok)throw r.status;data=await r.blob();}clips[voice]=await ctx.decodeAudioData(await data.arrayBuffer());}}
  catch(x){say('再生できません / Cannot play: '+x);return;}
  if(mine!==turn)return;
  master=ctx.createGain();master.gain.value=bon?level('cbgm'):0;master.connect(ctx.destination);music();

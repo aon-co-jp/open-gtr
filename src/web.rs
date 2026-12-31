@@ -582,6 +582,8 @@ macro_rules! chant {
 }
 chant!(chant_male, "../assets/voice-m.mp3");
 chant!(chant_female, "../assets/voice-f.mp3");
+chant!(newyear_male, "../assets/newyear-m.mp3");
+chant!(newyear_female, "../assets/newyear-f.mp3");
 
 fn page_routes() -> Route {
     Route::new()
@@ -591,6 +593,8 @@ fn page_routes() -> Route {
         .at("/crash", get(crash)).at("/safety", get(safety))
         .at("/chant-m.mp3", get(chant_male))
         .at("/chant-f.mp3", get(chant_female))
+        .at("/newyear-m.mp3", get(newyear_male))
+        .at("/newyear-f.mp3", get(newyear_female))
         .at("/manifest.webmanifest", get(manifest))
         .at("/sw.js", get(service_worker))
         .at("/icon-192.png", get(icon_small))
@@ -615,6 +619,8 @@ pub fn serve(port: u16) -> Result<(), String> {
         .at("/crash", get(crash)).at("/safety", get(safety))
         .at("/chant-m.mp3", get(chant_male))
         .at("/chant-f.mp3", get(chant_female))
+        .at("/newyear-m.mp3", get(newyear_male))
+        .at("/newyear-f.mp3", get(newyear_female))
         .at("/open_gtr.Gtr/RequestCode", post(request_code))
         .at("/open_gtr.Gtr/VerifyCode", post(verify_code))
         .at("/open_gtr.Gtr/Doctor", post(doctor))
