@@ -36,3 +36,4 @@
 - 2026-12-31 追記: ロータリーエンジン(図面と排気系)、ハイオク、ディーゼルハイブリッドを追加。 / Added rotary engine (CAD and exhaust), premium petrol and diesel hybrid.
 - 2026-12-31 追記: 車両CADに気筒数・排気量・燃料・2WD/4WD・8輪・トラック/バス・2台連結・自動運転センサー配置を追加。 / Vehicle CAD: cylinders, displacement, fuel, drive, eight wheels, trucks and buses, coupled units, automated driving sensor layout.
 - 2026-12-31 追記: ドア(なし・1〜6・前開き・スライド・ガルウィング)を指定可能に。 / Door options added.
+- 2026-12-31 追記: 上下層連結の制振ビル(積層ゴム・オイルダンパー・ストッパー・風揺れ固定ジャッキ、同調の目安値)を CAD に追加。 / Added an upper-lower coupled damping tower with rough tuning values.
