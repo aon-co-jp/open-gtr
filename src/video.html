@@ -1,3 +1,12 @@
+<h2>静止画の生成AI / Image generation</h2>
+<textarea id="ip" rows="2" style="width:100%;box-sizing:border-box" aria-label="image prompt" placeholder="例: 夕焼けの富士山 / e.g. mount Fuji at sunset"></textarea>
+<p><select id="ie" aria-label="engine"><option value="cg">CG (Ollama)</option><option value="sd">写真風 / Photo style (Stable Diffusion WebUI)</option></select>
+<button type="button" id="ig">静止画を作る / Generate</button> <button type="button" id="is">画像を保存 / Save image</button> <span id="ist" role="status"></span></p>
+<img id="ii" alt="" hidden style="width:100%;border-radius:12px">
+<iframe id="if" sandbox="allow-scripts" title="image preview" hidden style="width:100%;aspect-ratio:16/9;border:0;background:#000;border-radius:12px"></iframe>
+<details><summary>写真風の設定 / Photo style setup</summary><p>Stable Diffusion WebUI または Forge と、そのモデルを自分で入れ、次の指定を付けて起動します。/ Install it with a model yourself and start it with:</p>
+<pre>--api --cors-allow-origins=https://open-gtr.com,https://www.open-gtr.com</pre></details>
+
 <h2>CG動画 / CG video</h2>
 <p><button type="button" id="rec">脳のCGを録画してダウンロード / Record the brain</button>
 <select id="sec" aria-label="seconds"><option value="5">5秒</option><option value="10" selected>10秒</option><option value="20">20秒</option></select> <span id="vs" role="status"></span></p>
@@ -19,13 +28,31 @@ $('rec').onclick=()=>{if(!type){say('このブラウザは録画できません 
  r.onstop=()=>{on=false;save(new Blob(parts,{type}),'open-gtr-brain');say('保存しました / Saved');$('rec').disabled=false;};
  $('rec').disabled=true;say('録画中 / Recording…');r.start();setTimeout(()=>r.stop(),$('sec').value*1000);};
 /* Code from a model runs only inside a sandboxed frame: no access to this page and no network. */
-function page(code,seconds){const body=JSON.stringify(code).replace(/</g,'\\u003c');
+function page(code,seconds,image){const body=JSON.stringify(code).replace(/</g,'\\u003c');
  return `<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'unsafe-eval'"><style>body{margin:0;background:#000}canvas{width:100%}</style><canvas id=c width=1280 height=720></canvas><script>
 const c=document.getElementById('c'),x=c.getContext('2d'),tell=m=>parent.postMessage(m,'*');let draw;
 try{draw=new Function('ctx','t','w','h',${body});}catch(e){tell({error:String(e)});}
 const t0=performance.now();function f(){try{x.save();draw(x,(performance.now()-t0)/1000,1280,720);x.restore();}catch(e){tell({error:String(e)});return;}requestAnimationFrame(f);}
-if(draw){f();const s=${seconds|0},type=${JSON.stringify(type||'')};if(s&&type){const r=new MediaRecorder(c.captureStream(30),{mimeType:type,videoBitsPerSecond:8e6}),p=[];r.ondataavailable=e=>p.push(e.data);r.onstop=()=>tell({video:new Blob(p,{type})});r.start();setTimeout(()=>r.stop(),s*1000);}}
+if(draw&&${!!image}){try{draw(x,0,1280,720);c.toBlob(b=>tell({image:b}));}catch(e){tell({error:String(e)});}}else if(draw){f();const s=${seconds|0},type=${JSON.stringify(type||'')};if(s&&type){const r=new MediaRecorder(c.captureStream(30),{mimeType:type,videoBitsPerSecond:8e6}),p=[];r.ondataavailable=e=>p.push(e.data);r.onstop=()=>tell({video:new Blob(p,{type})});r.start();setTimeout(()=>r.stop(),s*1000);}}
 <\/script>`;}
+let still=null;
+const tellImage=t=>$('ist').textContent=t;
+function show(blob){still=blob;$('ii').src=URL.createObjectURL(blob);$('ii').hidden=false;tellImage('できました / Done');}
+addEventListener('message',e=>{if(e.source!==$('if').contentWindow||!e.data)return;
+ if(e.data.error)tellImage('プログラムの失敗 / Code error: '+String(e.data.error).slice(0,200));
+ else if(e.data.image instanceof Blob)show(e.data.image);});
+async function ask(system,want){const r=await fetch('http://127.0.0.1:11434/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:$('md').value,stream:false,messages:[{role:'system',content:system},{role:'user',content:want}]})});
+ if(!r.ok)throw r.status;const out=(await r.json()).message.content.replace(/<think>[\s\S]*?<\/think>/g,''),m=out.match(/```(?:javascript|js)?\s*\n([\s\S]*?)```/);return (m?m[1]:out).trim();}
+const RULES='ctx is the context, w=1280, h=720. No function wrapper, no imports, no DOM, no network, no explanation. Use deterministic pseudo-random, not Math.random. Answer with one javascript code block.';
+$('ig').onclick=async()=>{const want=$('ip').value.trim();if(!want){tellImage('指示を書いてください / Describe the picture');return;}
+ if($('ie').value==='cg'&&!$('md').value){tellImage('先に「Ollama に接続」を押してください / Connect to Ollama first');return;}
+ $('ig').disabled=true;still=null;$('ii').hidden=true;tellImage('AIが作成中 / Generating…');
+ try{if($('ie').value==='sd'){
+   const r=await fetch('http://127.0.0.1:7860/sdapi/v1/txt2img',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:want,steps:24,width:768,height:768})});
+   if(!r.ok)throw r.status;const bin=atob((await r.json()).images[0]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);show(new Blob([u],{type:'image/png'}));
+  }else{$('if').srcdoc=page(await ask('Write only the JavaScript body of function draw(ctx,t,w,h) that paints one detailed still picture on a Canvas 2D context. '+RULES,want),0,true);}
+ }catch(x){tellImage('失敗しました。AIのソフトが起動しているか確認してください / Failed: '+x);}finally{$('ig').disabled=false;}};
+$('is').onclick=()=>{if(still)gtrSave(still,'open-gtr-image.png');else tellImage('先に作ってください / Generate first');};
 const play=s=>{const code=$('code').value.trim();if(!code){say('先に AI で作ってください / Generate first');return;}say(s?'録画中 / Recording…':'');$('fr').srcdoc=page(code,s);};
 addEventListener('message',e=>{if(e.source!==$('fr').contentWindow||!e.data)return;
  if(e.data.error)say('プログラムの失敗 / Code error: '+String(e.data.error).slice(0,200));
