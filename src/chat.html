@@ -1,0 +1,42 @@
+<h2>チャット / Chat</h2>
+<p>あなたの PC の <a href="https://ollama.com/download">Ollama</a> につなぎます。入力と添付ファイルは、このサイトのサーバーに送られません。<br>
+Connects to Ollama on your PC. Your text and files are not sent to this site's server.</p>
+<details><summary>最初の1回の設定 / One-time setup</summary>
+<p>Ollama に、このページからの接続を許可します。設定したら Ollama を終了して起動し直します。ブラウザが「ローカルネットワークへの接続」を聞いたら許可します。Safari では使えないことがあります。</p>
+<pre>Windows:  setx OLLAMA_ORIGINS https://open-gtr.com,https://www.open-gtr.com
+macOS:    launchctl setenv OLLAMA_ORIGINS https://open-gtr.com,https://www.open-gtr.com
+Linux:    Environment="OLLAMA_ORIGINS=https://open-gtr.com,https://www.open-gtr.com"  (systemctl edit ollama)</pre></details>
+<p><button type="button" id="cn">Ollama に接続 / Connect</button> <select id="md" aria-label="model"></select> <span id="st" role="status"></span></p>
+<div id="log" style="white-space:pre-wrap;max-height:24rem;overflow-y:auto"></div>
+<form id="fm"><textarea id="tx" rows="3" style="width:100%;box-sizing:border-box" placeholder="メッセージ / Message" aria-label="message"></textarea>
+<p><label>添付 / Attach <input type="file" id="fl" multiple></label></p>
+<p><button>送信 / Send</button> <button type="button" id="dl">会話をダウンロード / Download chat</button></p></form>
+<p><small>添付は文章やコードのファイル(1つ 200KB まで)と画像(8MB まで。画像に対応したモデルが必要)。PDF や Word は未対応です。</small></p>
+<script>
+(()=>{
+const $=i=>document.getElementById(i),base='http://127.0.0.1:11434',history=[];let busy=false;
+const say=t=>$('st').textContent=t;
+function add(who,t){const p=document.createElement('p'),b=document.createElement('b'),s=document.createElement('span');b.textContent=who+': ';s.textContent=t;p.append(b,s);$('log').append(p);p.scrollIntoView({block:'nearest'});return s;}
+async function connect(){try{const r=await fetch(base+'/api/tags');if(!r.ok)throw 0;const m=(await r.json()).models.map(x=>x.name).filter(n=>!/embed|bge/.test(n));
+ $('md').replaceChildren(...m.map(n=>new Option(n)));say(m.length?'接続しました / Connected':'モデルがありません / No model installed');return m.length>0;}
+ catch{say('接続できません。Ollama の起動と、上の設定を確認してください / Cannot connect');return false;}}
+$('cn').onclick=connect;
+const b64=f=>new Promise((ok,ng)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=ng;r.readAsDataURL(f);});
+$('fm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{
+ if(!$('md').value&&!await connect())return;
+ let text=$('tx').value.trim();const images=[],names=[];
+ for(const f of $('fl').files){const img=f.type.startsWith('image/');if(f.size>(img?8e6:2e5)){say('大きすぎます / Too large: '+f.name);return;}
+  if(img)images.push(await b64(f));else{const t=await f.text();if(t.includes('\0')){say('読めない形式です / Unsupported: '+f.name);return;}text+=`\n\n--- ${f.name} ---\n${t}`;}names.push(f.name);}
+ if(!text&&!images.length)return;
+ const msg={role:'user',content:text};if(images.length)msg.images=images;
+ add('あなた / You',$('tx').value+(names.length?` [${names.join(', ')}]`:''));const out=add($('md').value,'…');say('');
+ const r=await fetch(base+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:$('md').value,messages:[...history,msg]})});
+ if(!r.ok){out.textContent='エラー / Error '+r.status;return;}
+ const rd=r.body.getReader(),dec=new TextDecoder();let buf='',ans='';
+ for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const ls=buf.split('\n');buf=ls.pop();
+  for(const l of ls){if(!l)continue;const j=JSON.parse(l);if(j.error)throw j.error;ans+=j.message?.content||'';out.textContent=ans||'…';}}
+ history.push(msg,{role:'assistant',content:ans});$('tx').value='';$('fl').value='';
+}catch(x){say('失敗しました / Failed: '+x);}finally{busy=false;}};
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([history.map(m=>`## ${m.role}\n${m.content}\n`).join('\n')],{type:'text/markdown'}));a.download='open-gtr-chat.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+})();
+</script>

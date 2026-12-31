@@ -1,0 +1,43 @@
+<canvas id="brain" role="img" aria-label="回転する脳の3Dワイヤーフレーム / rotating wireframe brain" style="display:block;width:100%;aspect-ratio:4/3;background:#020815;border-radius:12px"></canvas>
+<script>
+(()=>{
+const c=document.getElementById('brain'),g=c.getContext('2d'),V=[],E=[];
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function grid(rows,cols,f){const b=V.length;for(let i=0;i<=rows;i++)for(let j=0;j<cols;j++){V.push(f(Math.PI*i/rows,2*Math.PI*j/cols));const k=b+i*cols+j;
+ E.push([k,b+i*cols+(j+1)%cols]);if(i<rows)E.push([k,k+cols]);}}
+/* two hemispheres: x=side, y=up, z=front. Sine folds give the gyri. */
+for(const s of[-1,1])grid(26,44,(t,p)=>{const x=Math.sin(t)*Math.cos(p),y=Math.cos(t),z=Math.sin(t)*Math.sin(p);
+ const r=1+.075*Math.sin(9*x+4*Math.sin(5*z))*Math.sin(8*y+3*Math.sin(6*x))+.05*Math.sin(11*z+4*y);
+ let X=x*.55*r;if(s*X<0)X*=.12;return[X+s*.09,y*(y<0?.5:.72)*r+.12,z*1.08*r]});
+grid(12,30,(t,p)=>{const r=1+.04*Math.sin(t*34);return[.55*r*Math.sin(t)*Math.cos(p),.26*r*Math.cos(t)-.44,.34*r*Math.sin(t)*Math.sin(p)-.68]});
+grid(8,12,(t,p)=>[.14*Math.sin(p),-.35-.62*t/Math.PI,.12*Math.cos(p)-.22-.14*t/Math.PI]);
+const N=[];while(N.length<230){const x=Math.random()*1.2-.6,y=Math.random()*1.4-.55,z=Math.random()*2-1;
+ if((x/.58)**2+((y-.12)/.62)**2+(z/1.0)**2<1)N.push([x,y,z]);}
+const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+const L=N.map((a,i)=>N.map((b,j)=>[d(a,b),j]).sort((p,q)=>p[0]-q[0]).slice(1,6).map(p=>p[1]));
+const bolts=[];function bolt(){const path=[Math.random()*N.length|0];for(let i=0;i<7;i++){const n=L[path[i]];path.push(n[Math.random()*n.length|0]);}
+ return{path,age:0,life:20+Math.random()*30,hue:Math.random()<.7?190:265};}
+let w=0,h=0,a=0;
+function size(){const r=Math.min(devicePixelRatio||1,2);w=c.width=c.clientWidth*r;h=c.height=c.clientHeight*r;}
+addEventListener('resize',size);size();
+function proj(v){const ca=Math.cos(a),sa=Math.sin(a),x=v[0]*ca+v[2]*sa,z=-v[0]*sa+v[2]*ca,y=v[1]*.97-z*.22,zz=v[1]*.22+z*.97;
+ const k=3.6/(3.6-zz),s=Math.min(w/2.6,h/1.9)*k;return[w/2+x*s,h/2-y*s,zz];}
+function zap(p,q){const n=4,len=Math.hypot(q[0]-p[0],q[1]-p[1]);for(let i=1;i<=n;i++){const t=i/n,j=i<n?len*.3:0;
+ g.lineTo(p[0]+(q[0]-p[0])*t+(Math.random()-.5)*j,p[1]+(q[1]-p[1])*t+(Math.random()-.5)*j);}}
+function frame(){
+ g.globalCompositeOperation='source-over';g.fillStyle='#020815';g.fillRect(0,0,w,h);g.globalCompositeOperation='lighter';
+ const P=V.map(proj),u=w/800;
+ for(const front of[false,true]){g.beginPath();for(const[i,j]of E)if((P[i][2]+P[j][2]>0)===front){g.moveTo(P[i][0],P[i][1]);g.lineTo(P[j][0],P[j][1]);}
+  g.strokeStyle=front?'rgba(30,185,255,.34)':'rgba(30,140,230,.12)';g.lineWidth=Math.max(.6,u);g.stroke();}
+ const Q=N.map(proj);g.fillStyle='rgba(150,235,255,.75)';for(const q of Q)g.fillRect(q[0]-u,q[1]-u,2.2*u,2.2*u);
+ while(bolts.length<(calm?5:26))bolts.push(bolt());
+ for(let b=bolts.length-1;b>=0;b--){const o=bolts[b];o.age++;if(o.age>o.life){bolts.splice(b,1);continue;}
+  const head=o.age/o.life*(o.path.length+2),from=Math.max(0,Math.floor(head)-3),to=Math.min(o.path.length-1,Math.floor(head));if(to<=from)continue;
+  g.beginPath();g.moveTo(Q[o.path[from]][0],Q[o.path[from]][1]);for(let i=from;i<to;i++)zap(Q[o.path[i]],Q[o.path[i+1]]);
+  for(const[wd,al,li]of[[9,.10,60],[3.5,.35,65],[1.2,.95,90]]){g.strokeStyle=`hsla(${o.hue},100%,${li}%,${al})`;g.lineWidth=wd*u;g.stroke();}
+  const q=Q[o.path[to]],r=g.createRadialGradient(q[0],q[1],0,q[0],q[1],14*u);r.addColorStop(0,'rgba(220,250,255,.9)');r.addColorStop(1,'rgba(40,160,255,0)');
+  g.fillStyle=r;g.fillRect(q[0]-14*u,q[1]-14*u,28*u,28*u);}
+ a+=calm?.0015:.005;requestAnimationFrame(frame);}
+frame();
+})();
+</script>
