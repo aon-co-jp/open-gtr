@@ -1,40 +1,80 @@
-<canvas id="brain" role="img" aria-label="回転する脳の3Dワイヤーフレーム / rotating wireframe brain" style="display:block;width:100%;aspect-ratio:4/3;background:#020815;border-radius:12px"></canvas>
+<div style="position:relative;aspect-ratio:4/3;background:#020815;border-radius:12px;overflow:hidden">
+<canvas id="brain" role="img" aria-label="回転する脳の3D CG / rotating 3D brain" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
+<canvas id="spark" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
 <script>
 (()=>{
-const c=document.getElementById('brain'),g=c.getContext('2d'),V=[],E=[];
+const b=document.getElementById('brain'),c=document.getElementById('spark'),g=c.getContext('2d'),gl=b.getContext('webgl',{antialias:true});
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function grid(rows,cols,f){const b=V.length;for(let i=0;i<=rows;i++)for(let j=0;j<cols;j++){V.push(f(Math.PI*i/rows,2*Math.PI*j/cols));const k=b+i*cols+j;
- E.push([k,b+i*cols+(j+1)%cols]);if(i<rows)E.push([k,k+cols]);}}
-/* two hemispheres: x=side, y=up, z=front. Sine folds give the gyri. */
-for(const s of[-1,1])grid(26,44,(t,p)=>{const x=Math.sin(t)*Math.cos(p),y=Math.cos(t),z=Math.sin(t)*Math.sin(p);
- const r=1+.075*Math.sin(9*x+4*Math.sin(5*z))*Math.sin(8*y+3*Math.sin(6*x))+.05*Math.sin(11*z+4*y);
- let X=x*.55*r;if(s*X<0)X*=.12;return[X+s*.09,y*(y<0?.5:.72)*r+.12,z*1.08*r]});
-grid(12,30,(t,p)=>{const r=1+.04*Math.sin(t*34);return[.55*r*Math.sin(t)*Math.cos(p),.26*r*Math.cos(t)-.44,.34*r*Math.sin(t)*Math.sin(p)-.68]});
-grid(8,12,(t,p)=>[.14*Math.sin(p),-.35-.62*t/Math.PI,.12*Math.cos(p)-.22-.14*t/Math.PI]);
+/* Value noise: its level lines are the sulci, so they wind like real folds. */
+const hs=(x,y,z)=>{const n=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return n-Math.floor(n);};
+const lp=(a,b,t)=>a+(b-a)*t,sm=t=>t*t*(3-2*t);
+function noise(x,y,z){const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),u=sm(x-i),v=sm(y-j),q=sm(z-k),n=(a,b,c)=>hs(i+a,j+b,k+c);
+ return lp(lp(lp(n(0,0,0),n(1,0,0),u),lp(n(0,1,0),n(1,1,0),u),v),lp(lp(n(0,0,1),n(1,0,1),u),lp(n(0,1,1),n(1,1,1),u),v),q)*2-1;}
+const fade=(e0,e1,x)=>sm(Math.min(1,Math.max(0,(x-e0)/(e1-e0))));
+/* A closed surface from f(theta,phi) -> [x,y,z,fold]; vertex = position, normal, fold, grid. */
+const meshes=[];
+function surface(R,C,f){const P=[],F=[];for(let i=0;i<=R;i++)for(let j=0;j<=C;j++){const v=f(Math.PI*(i+.001)/(R+.002),2*Math.PI*j/C);P.push([v[0],v[1],v[2]]);F.push(v[3]);}
+ const N=P.map(()=>[0,0,0]),I=[],W=C+1;
+ for(let i=0;i<R;i++)for(let j=0;j<C;j++){const a=i*W+j,q=[[a,a+1,a+W+1],[a,a+W+1,a+W]];
+  for(const t of q){I.push(...t);const[p,r,s]=t.map(k=>P[k]),u=r.map((v,k)=>v-p[k]),v=s.map((v,k)=>v-p[k]);
+   const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];for(const k of t)for(let m=0;m<3;m++)N[k][m]+=n[m];}}
+ for(let i=0;i<=R;i++){const x=N[i*W],y=N[i*W+C];for(let m=0;m<3;m++)x[m]=y[m]=x[m]+y[m];}
+ const D=[];P.forEach((p,k)=>{const n=N[k],l=Math.hypot(...n)||1;D.push(...p,n[0]/l,n[1]/l,n[2]/l,F[k],(k%W)/C,Math.floor(k/W)/R);});
+ meshes.push([D,I]);}
+for(const side of[-1,1])surface(150,200,(t,p)=>{const x=Math.sin(t)*Math.cos(p),y=Math.cos(t),z=Math.sin(t)*Math.sin(p);
+ let X=x*.56;const inner=side*X<0;if(inner)X*=.08;
+ let Y=y*(y<0?.42:.70)+.14,Z=z*1.06*(1-.10*Math.max(0,y)*Math.max(0,-z));
+ const temporal=Math.exp(-(((z-.12)/.42)**2))*Math.max(0,-y)*Math.abs(x);Y-=.30*temporal;X+=side*.07*temporal;X+=side*.062;
+ const wx=X+.17*noise(X*3+7,Y*3,Z*3),wy=Y+.17*noise(X*3,Y*3+9,Z*3),wz=Z+.17*noise(X*3,Y*3,Z*3+5);
+ let f=Math.abs(noise(wx*8.6+3,wy*8.6,wz*7.2));
+ /* the lateral (Sylvian) fissure: one long deep groove on the outer side */
+ const lat=inner?0:Math.exp(-(((Y-(-.08-.30*(Z-.25)))/.05)**2))*fade(.75,.45,Z)*fade(-.5,-.2,Z)*fade(.25,.5,Math.abs(x));
+ f=Math.min(f,1-lat*1.1);
+ const d=.925+.095*Math.sqrt(Math.min(1,f/.5))-.055*lat;
+ return[X*d,(Y-.14)*d+.14,Z*d,Math.min(f,1)];});
+surface(90,80,(t,p)=>{const stripe=Math.abs(Math.sin(t*19+1.5*noise(p*2,t*3,0))),r=.94+.06*fade(0,.6,stripe);
+ return[.56*r*Math.sin(t)*Math.cos(p),.25*r*Math.cos(t)-.43,.36*r*Math.sin(t)*Math.sin(p)-.66,stripe*.6];});
+surface(24,28,(t,p)=>{const k=t/Math.PI,r=.15-.06*k+.03*Math.exp(-(((k-.25)/.15)**2));
+ return[r*Math.cos(p),-.25-.82*k,-r*Math.sin(p)-.20-.20*k,.5];});
+if(gl){const sh=(type,src)=>{const o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);return o;},pr=gl.createProgram();
+ gl.attachShader(pr,sh(gl.VERTEX_SHADER,`attribute vec3 p,n;attribute float f;attribute vec2 q;uniform float a;uniform vec2 sc;varying vec3 vn;varying float vf;varying vec2 vq;
+ vec3 rot(vec3 v){float c=cos(a),s=sin(a),x=v.x*c+v.z*s,z=-v.x*s+v.z*c;return vec3(x,v.y*.97-z*.22,v.y*.22+z*.97);}
+ void main(){vec3 r=rot(p);float w=(3.6-r.z)/3.6;vn=rot(n);vf=f;vq=q;gl_Position=vec4(r.xy*sc,-r.z*.4*w,w);}`));
+ gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 vn;varying float vf;varying vec2 vq;
+ void main(){vec3 n=normalize(vn);float lit=max(dot(n,normalize(vec3(-.45,.6,.65))),0.),rim=pow(1.-abs(n.z),2.5);
+ float body=smoothstep(.02,.34,vf);vec3 col=mix(vec3(.004,.03,.09),vec3(.02,.27,.50),body)*(.35+.95*lit);
+ col+=vec3(.20,.85,1.)*(1.-smoothstep(.015,.075,abs(vf-.12)))*(.25+.55*lit);
+ vec2 m=abs(fract(vq*vec2(64.,48.))-.5);float wire=smoothstep(.43,.5,max(m.x,m.y));
+ col+=vec3(.10,.55,.95)*wire*.34+vec3(.1,.6,1.)*rim*.55;gl_FragColor=vec4(col,1.);}`));
+ gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
+ var ua=gl.getUniformLocation(pr,'a'),usc=gl.getUniformLocation(pr,'sc');
+ var bufs=meshes.map(([D,I])=>{const v=gl.createBuffer(),e=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(D),gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(I),gl.STATIC_DRAW);return[v,e,I.length];});
+ var attrs=[['p',3,0],['n',3,12],['f',1,24],['q',2,28]].map(([k,s,o])=>{const i=gl.getAttribLocation(pr,k);gl.enableVertexAttribArray(i);return[i,s,o];});}
 const N=[];while(N.length<230){const x=Math.random()*1.2-.6,y=Math.random()*1.4-.55,z=Math.random()*2-1;
  if((x/.58)**2+((y-.12)/.62)**2+(z/1.0)**2<1)N.push([x,y,z]);}
 const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 const L=N.map((a,i)=>N.map((b,j)=>[d(a,b),j]).sort((p,q)=>p[0]-q[0]).slice(1,6).map(p=>p[1]));
 const bolts=[];function bolt(){const path=[Math.random()*N.length|0];for(let i=0;i<7;i++){const n=L[path[i]];path.push(n[Math.random()*n.length|0]);}
  return{path,age:0,life:20+Math.random()*30,hue:Math.random()<.7?190:265};}
-let w=0,h=0,a=0;
-function size(){const r=Math.min(devicePixelRatio||1,2);w=c.width=c.clientWidth*r;h=c.height=c.clientHeight*r;}
+let w=0,h=0,a=1.35;
+function size(){const r=Math.min(devicePixelRatio||1,2);w=c.width=b.width=c.clientWidth*r;h=c.height=b.height=c.clientHeight*r;}
 addEventListener('resize',size);size();
 function proj(v){const ca=Math.cos(a),sa=Math.sin(a),x=v[0]*ca+v[2]*sa,z=-v[0]*sa+v[2]*ca,y=v[1]*.97-z*.22,zz=v[1]*.22+z*.97;
- const k=3.6/(3.6-zz),s=Math.min(w/2.6,h/1.9)*k;return[w/2+x*s,h/2-y*s,zz];}
+ const s=Math.min(w/2.5,h/1.9)*3.6/(3.6-zz);return[w/2+x*s,h/2-y*s,zz];}
 function zap(p,q){const n=4,len=Math.hypot(q[0]-p[0],q[1]-p[1]);for(let i=1;i<=n;i++){const t=i/n,j=i<n?len*.3:0;
  g.lineTo(p[0]+(q[0]-p[0])*t+(Math.random()-.5)*j,p[1]+(q[1]-p[1])*t+(Math.random()-.5)*j);}}
 function frame(){
- g.globalCompositeOperation='source-over';g.fillStyle='#020815';g.fillRect(0,0,w,h);g.globalCompositeOperation='lighter';
- const P=V.map(proj),u=w/800;
- for(const front of[false,true]){g.beginPath();for(const[i,j]of E)if((P[i][2]+P[j][2]>0)===front){g.moveTo(P[i][0],P[i][1]);g.lineTo(P[j][0],P[j][1]);}
-  g.strokeStyle=front?'rgba(30,185,255,.34)':'rgba(30,140,230,.12)';g.lineWidth=Math.max(.6,u);g.stroke();}
- const Q=N.map(proj);g.fillStyle='rgba(150,235,255,.75)';for(const q of Q)g.fillRect(q[0]-u,q[1]-u,2.2*u,2.2*u);
- while(bolts.length<(calm?5:26))bolts.push(bolt());
+ if(gl){const s=Math.min(w/2.5,h/1.9);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.uniform1f(ua,a);gl.uniform2f(usc,2*s/w,2*s/h);
+  for(const[v,e,n]of bufs){gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);for(const[i,k,o]of attrs)gl.vertexAttribPointer(i,k,gl.FLOAT,false,36,o);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0);}}
+ g.globalCompositeOperation='source-over';g.clearRect(0,0,w,h);g.globalCompositeOperation='lighter';
+ const u=w/800,Q=N.map(proj);
+ while(bolts.length<(calm?6:30))bolts.push(bolt());
  for(let b=bolts.length-1;b>=0;b--){const o=bolts[b];o.age++;if(o.age>o.life){bolts.splice(b,1);continue;}
   const head=o.age/o.life*(o.path.length+2),from=Math.max(0,Math.floor(head)-3),to=Math.min(o.path.length-1,Math.floor(head));if(to<=from)continue;
   g.beginPath();g.moveTo(Q[o.path[from]][0],Q[o.path[from]][1]);for(let i=from;i<to;i++)zap(Q[o.path[i]],Q[o.path[i+1]]);
-  for(const[wd,al,li]of[[9,.10,60],[3.5,.35,65],[1.2,.95,90]]){g.strokeStyle=`hsla(${o.hue},100%,${li}%,${al})`;g.lineWidth=wd*u;g.stroke();}
+  for(const[wd,al,li]of[[11,.14,60],[4.5,.45,65],[1.7,1,90]]){g.strokeStyle=`hsla(${o.hue},100%,${li}%,${al})`;g.lineWidth=wd*u;g.stroke();}
   const q=Q[o.path[to]],r=g.createRadialGradient(q[0],q[1],0,q[0],q[1],14*u);r.addColorStop(0,'rgba(220,250,255,.9)');r.addColorStop(1,'rgba(40,160,255,0)');
   g.fillStyle=r;g.fillRect(q[0]-14*u,q[1]-14*u,28*u,28*u);}
  a+=calm?.0015:.005;requestAnimationFrame(frame);}
