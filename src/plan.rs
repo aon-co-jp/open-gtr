@@ -4,7 +4,7 @@ pub const HELP: &str = "gtr - local coding agent and media tools
   gtr doctor                                   check installed tools
   gtr tools                                    sister projects found on this PC
   gtr diag                                     check this PC with those projects
-  gtr convert <file|URL> <out> [paper] [dpi] [page]   office, web page, PDF, image
+  gtr convert <file|URL> <out> [paper] [dpi] [page]   documents, PDF, image, audio, video
   gtr serve <model> --download-ok              start mistral.rs on localhost:1234
   gtr code [codex args]                        Codex using the local model
   gtr image <prompt> <out.png> --model M --download-ok

@@ -177,6 +177,8 @@ async fn run(headers: &HeaderMap, site: Data<&Arc<Site>>, body: poem::Body) -> R
     }
 }
 
+const CONVERT_LIMIT: u64 = 2 << 30;
+
 /// Converts an uploaded file, or a web address, and sends the result back.
 /// Only for this PC: a web page shown to others must not make this PC fetch addresses.
 #[handler]
@@ -201,23 +203,35 @@ async fn convert(headers: &HeaderMap, site: Data<&Arc<Site>>, body: poem::Body) 
         dpi: number("x-dpi", 150),
         page: number("x-page", 1),
     };
-    let Ok(bytes) = body.into_bytes_limit(50 * 1024 * 1024).await else {
-        return bad("file too large (50MB)".into());
+    let work = match crate::convert::Work::new() {
+        Ok(w) => w,
+        Err(e) => return fail(StatusCode::INTERNAL_SERVER_ERROR, "internal", e),
     };
+    // Streamed to disk, since videos are large.
+    let received = work.0.join(format!("input.{from}"));
+    let saved = async {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut file = tokio::fs::File::create(&received).await?;
+        let size = tokio::io::copy(&mut body.into_async_read().take(CONVERT_LIMIT + 1), &mut file).await?;
+        file.flush().await?;
+        Ok::<_, std::io::Error>(size)
+    };
+    match saved.await {
+        Ok(size) if size <= CONVERT_LIMIT => {}
+        Ok(_) => return bad("file too large (2GB)".into()),
+        Err(e) => return fail(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
+    }
     let name = to.clone();
     let done = tokio::task::spawn_blocking(move || {
-        let work = crate::convert::Work::new()?;
         let source = if from == "url" {
-            let url = String::from_utf8(bytes.to_vec()).map_err(|_| "bad address")?;
+            let url = std::fs::read_to_string(&received).map_err(|_| "bad address")?;
             let url = url.trim().to_string();
             if !(url.starts_with("http://") || url.starts_with("https://")) {
                 return Err("enter an http or https address".to_string());
             }
             url
         } else {
-            let file = work.0.join(format!("input.{from}"));
-            std::fs::write(&file, &bytes).map_err(|e| e.to_string())?;
-            file.to_string_lossy().into_owned()
+            received.to_string_lossy().into_owned()
         };
         let made = crate::convert::convert(&source, &to, &options, &work.0)?;
         std::fs::read(made).map_err(|e| e.to_string())

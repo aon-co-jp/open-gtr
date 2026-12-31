@@ -17,3 +17,4 @@
 ## 2026-12-31 静止画とファイル変換 / images and conversion
 - 日本語: 静止画生成(ローカルAIのCG、または Stable Diffusion WebUI。PNG/JPG 選択)と、`gtr convert`・画面の「ファイル変換」(文書・Web→PDF、PDF→画像・docx・xlsx・html、用紙と dpi)を追加。LibreOffice・Ghostscript・Chrome/Edge が必要。Linux で確認、Windows・実物の Ollama と SD では未確認。
 - English: added still images (CG by a local model or Stable Diffusion WebUI, PNG/JPG) and `gtr convert` plus a web form (office/web to PDF, PDF to image/docx/xlsx/html, paper and dpi). Needs LibreOffice, Ghostscript and Chrome/Edge. Checked on Linux; not on Windows or with real Ollama/SD.
+- 2026-12-31 追記: FFmpeg で画像・音声・動画の相互変換を追加(Linux で確認)。脳の CG はシワを増やして半透明にした。 / Added image, audio and video conversion with FFmpeg (checked on Linux). The brain has more folds and is translucent.

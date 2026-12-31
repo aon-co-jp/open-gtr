@@ -39,12 +39,13 @@
 <button id="doc">道具を確認 / Check tools</button>
 <button id="diag">この PC を診断 / Diagnose this PC(open-cpu・open-diag・x3mem・open-cuda)</button>
 <h2>ファイル変換 / Convert files</h2>
-<p>Word・Excel・HTML・Web ページ → PDF、PDF → 画像・Word・Excel・HTML。LibreOffice(文書)、Ghostscript(PDF)、Chrome か Edge(Web)を使います。PDF から Excel・Word への変換は、レイアウトが崩れることがあります。画像だけの PDF の文字は読めません。<br>
-Office files and web pages to PDF; PDF to images, Word, Excel or HTML. Layout may change, and scanned PDFs have no text to read.</p>
-<input id="cf" type="file" accept=".docx,.doc,.odt,.rtf,.txt,.xlsx,.xls,.ods,.csv,.pptx,.html,.htm,.pdf">
+<p>画像・音声・動画は FFmpeg で相互変換します(動画から音声や GIF も作れます)。Word・Excel・HTML・Web ページ → PDF、PDF → 画像・Word・Excel・HTML。LibreOffice(文書)、Ghostscript(PDF)、Chrome か Edge(Web)を使います。PDF から Excel・Word への変換は、レイアウトが崩れることがあります。画像だけの PDF の文字は読めません。<br>
+Images, audio and video convert with FFmpeg (a video can also become sound or GIF). Office files and web pages to PDF; PDF to images, Word, Excel or HTML. Layout may change, and scanned PDFs have no text to read.</p>
+<input id="cf" type="file">
 <input id="cu" type="url" placeholder="または Web ページのアドレス / or a web address (https://...)">
-<label>変換先 / To <select id="ct"><option value="pdf">PDF</option><option value="png">PNG</option><option value="jpg">JPG</option><option value="docx">Word (docx)</option><option value="xlsx">Excel (xlsx)</option><option value="html">HTML</option></select></label>
-<label>用紙サイズ / Paper <select id="cp"><option value="keep">元のまま / Keep</option><option value="a3">A3</option><option value="a4">A4</option><option value="a5">A5</option><option value="b4">B4</option><option value="b5">B5</option><option value="letter">Letter</option></select></label>
+<label>変換先 / To <select id="ct"><optgroup label="文書 / Documents"><option value="pdf">PDF</option><option value="docx">DOCX</option><option value="xlsx">XLSX</option><option value="html">HTML</option></optgroup><optgroup label="画像 / Images"><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WEBP</option><option value="bmp">BMP</option><option value="gif">GIF</option><option value="tiff">TIFF</option></optgroup><optgroup label="音声 / Audio"><option value="mp3">MP3</option><option value="wav">WAV</option><option value="flac">FLAC</option><option value="m4a">M4A</option><option value="ogg">OGG</option><option value="opus">OPUS</option></optgroup><optgroup label="動画 / Video"><option value="mp4">MP4</option><option value="mkv">MKV</option><option value="webm">WEBM</option><option value="mov">MOV</option><option value="avi">AVI</option></optgroup></select></label>
+<p><small>PNG はきれいですがデータが大きく、JPG は小さくなります。WAV・FLAC は音が劣化せず大きく、MP3 は小さくなります。<br>PNG is sharper but larger than JPG. WAV and FLAC keep the sound but are larger than MP3.</small></p>
+<label>用紙・映像サイズ / Paper or picture size <select id="cp"><option value="keep">元のまま / Keep</option><option value="a3">A3</option><option value="a4">A4</option><option value="a5">A5</option><option value="b4">B4</option><option value="b5">B5</option><option value="letter">Letter</option><option value="2160p">2160p (4K)</option><option value="1080p">1080p</option><option value="720p">720p</option><option value="480p">480p</option></select></label>
 <label>解像度 / Resolution (dpi) <select id="cd"><option>72</option><option>96</option><option selected>150</option><option>300</option><option>600</option></select></label>
 <label>画像にするページ / Page for images <input id="cg" type="number" min="1" value="1"></label>
 <button id="cv">変換してダウンロード / Convert and download</button>

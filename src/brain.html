@@ -28,14 +28,14 @@ const MAIN=[[[.56,-.15],[.34,-.08],[.12,-.06],[-.14,.03],[-.36,.2]],
  [[-.2,.5],[-.36,.56],[-.54,.5],[-.72,.38]]];
 function mainDist(Z,Y){let m=9;for(let k=0;k<MAIN.length;k++){const L=MAIN[k];for(let i=1;i<L.length;i++){const ax=L[i-1][0],ay=L[i-1][1],bx=L[i][0]-ax,by=L[i][1]-ay,
    t=Math.max(0,Math.min(1,((Z-ax)*bx+(Y-ay)*by)/(bx*bx+by*by)));const d=Math.hypot(Z-ax-t*bx,Y-ay-t*by)*(k?1:.6);if(d<m)m=d;}}return m;}
-for(const side of[-1,1])surface(320,440,(t,p)=>{const x=Math.sin(t)*Math.cos(p),y=Math.cos(t),z=Math.sin(t)*Math.sin(p);
+for(const side of[-1,1])surface(420,580,(t,p)=>{const x=Math.sin(t)*Math.cos(p),y=Math.cos(t),z=Math.sin(t)*Math.sin(p);
  let X=x*.56;const inner=side*X<0;if(inner)X*=.08;
  let Y=y*(y<0?.42:.70)+.14,Z=z*1.06*(1-.10*Math.max(0,y)*Math.max(0,-z));
  const temporal=Math.exp(-(((z-.12)/.42)**2))*Math.max(0,-y)*Math.abs(x);if(y<0)Y*=1-.42*fade(.3,.7,z);Y-=.38*temporal;X+=side*.1*temporal;Z+=.09*temporal;X+=side*.062;
  const wx=X+.13*noise(X*4+7,Y*4,Z*4),wy=Y+.13*noise(X*4,Y*4+9,Z*4),wz=Z+.13*noise(X*4,Y*4,Z*4+5);
  /* sulci = level lines of warped noise. Dividing by the slope gives grooves of even width, as on a real cortex. */
- const nz=(i,j,k)=>noise(i*11+3,j*12.5,k*10),e=.012,v0=nz(wx,wy,wz),slope=Math.hypot(nz(wx+e,wy,wz)-v0,nz(wx,wy+e,wz)-v0,nz(wx,wy,wz+e)-v0)/e;
- let f=Math.abs(v0)/Math.max(slope,4);
+ const nz=(i,j,k)=>noise(i*17.5+3,j*20,k*16),e=.012,v0=nz(wx,wy,wz),slope=Math.hypot(nz(wx+e,wy,wz)-v0,nz(wx,wy+e,wz)-v0,nz(wx,wy,wz+e)-v0)/e;
+ let f=Math.abs(v0)/Math.max(slope,6);
  /* the named sulci, a little wavy, over the finer folds */
  const outer=inner?0:fade(.2,.45,Math.abs(x));
  const md=outer?mainDist(Z+.035*noise(X*9,Y*9+2,Z*9),Y+.035*noise(X*9+4,Y*9,Z*9)):9;
@@ -44,7 +44,7 @@ for(const side of[-1,1])surface(320,440,(t,p)=>{const x=Math.sin(t)*Math.cos(p),
  f*=1-.9*lat;
  /* keep a smooth bank beside each named sulcus so it reads as one long line */
  f=Math.max(0,Math.min(f+.02*fade(.09,.03,md),.038*(md/.024)+(1-outer)));
- const g1=Math.min(1,f/.032),d=.918+.09*Math.pow(g1*(2-g1),.42)-.1*lat-.02*outer*fade(.035,0,md);
+ const g1=Math.min(1,f/.023),d=.918+.09*Math.pow(g1*(2-g1),.42)-.1*lat-.02*outer*fade(.035,0,md);
  return[X*d,(Y-.14)*d+.14,Z*d,g1];});
 surface(90,80,(t,p)=>{const stripe=Math.abs(Math.sin(t*19+1.5*noise(p*2,t*3,0))),r=.94+.06*fade(0,.6,stripe);
  return[.56*r*Math.sin(t)*Math.cos(p),.27*r*Math.cos(t)-.37,.40*r*Math.sin(t)*Math.sin(p)-.60,stripe*.6];});
@@ -54,14 +54,14 @@ if(gl){const sh=(type,src)=>{const o=gl.createShader(type);gl.shaderSource(o,src
  gl.attachShader(pr,sh(gl.VERTEX_SHADER,`attribute vec3 p,n;attribute float f;attribute vec2 q;uniform float a;uniform vec2 sc;varying vec3 vn;varying float vf;varying vec2 vq;
  vec3 rot(vec3 v){float c=cos(a),s=sin(a),x=v.x*c+v.z*s,z=-v.x*s+v.z*c;return vec3(x,v.y*.97-z*.22,v.y*.22+z*.97);}
  void main(){vec3 r=rot(p);float w=(3.6-r.z)/3.6;vn=rot(n);vf=f;vq=q;gl_Position=vec4(r.xy*sc,-r.z*.4*w,w);}`));
- gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 vn;varying float vf;varying vec2 vq;
+ gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;uniform float al;varying vec3 vn;varying float vf;varying vec2 vq;
  void main(){vec3 n=normalize(vn);float lit=max(dot(n,normalize(vec3(-.45,.6,.65))),0.),rim=pow(1.-abs(n.z),2.5);
- float body=smoothstep(.05,.75,vf);vec3 col=mix(vec3(.0,.012,.045),vec3(.03,.36,.62),body)*(.35+.95*lit);
+ float body=smoothstep(.05,.75,vf);vec3 col=mix(vec3(.0,.012,.045),vec3(.03,.36,.62),body)*(.6+1.25*lit);
  col+=vec3(.20,.85,1.)*(1.-smoothstep(.05,.2,abs(vf-.28)))*(.04+.10*lit);col+=vec3(.35,.75,1.)*pow(max(dot(n,normalize(vec3(-.25,.35,.9))),0.),18.)*.45*body;
  vec2 m=abs(fract(vq*vec2(64.,48.))-.5);float wire=smoothstep(.43,.5,max(m.x,m.y));
- col+=vec3(.10,.55,.95)*wire*.11+vec3(.1,.6,1.)*rim*.55;gl_FragColor=vec4(col,1.);}`));
+ col+=vec3(.10,.55,.95)*wire*.11+vec3(.1,.6,1.)*rim*.55;float o=min(1.,al+rim*.22+wire*.08);gl_FragColor=vec4(col*o,o);}`));
  gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
- var ua=gl.getUniformLocation(pr,'a'),usc=gl.getUniformLocation(pr,'sc');
+ var ua=gl.getUniformLocation(pr,'a'),ual=gl.getUniformLocation(pr,'al'),usc=gl.getUniformLocation(pr,'sc');
  var bufs=meshes.map(([D,I])=>{const v=gl.createBuffer(),e=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(D),gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(I),gl.STATIC_DRAW);return[v,e,I.length];});
  var attrs=[['p',3,0],['n',3,12],['f',1,24],['q',2,28]].map(([k,s,o])=>{const i=gl.getAttribLocation(pr,k);gl.enableVertexAttribArray(i);return[i,s,o];});}
@@ -119,7 +119,12 @@ function think(u,Q){
 function frame(){
  if(gl){const s=Math.min(w/2.5,h/1.9);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform1f(ua,a);gl.uniform2f(usc,2*s/w,2*s/h);
-  for(const[v,e,n]of bufs){gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);for(const[i,k,o]of attrs)gl.vertexAttribPointer(i,k,gl.FLOAT,false,36,o);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,0);}}
+  const draw=()=>{for(const[v,e,n]of bufs){gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);for(const[i,k,o]of attrs)gl.vertexAttribPointer(i,k,gl.FLOAT,false,36,o);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,0);}};
+  /* translucent: the far side first, then only the nearest front layer over it */
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.CULL_FACE);gl.depthFunc(gl.LEQUAL);
+  gl.cullFace(gl.FRONT);gl.uniform1f(ual,.5);draw();
+  gl.clear(gl.DEPTH_BUFFER_BIT);gl.cullFace(gl.BACK);gl.colorMask(false,false,false,false);draw();
+  gl.colorMask(true,true,true,true);gl.uniform1f(ual,.34);draw();}
  g.globalCompositeOperation='source-over';g.clearRect(0,0,w,h);g.globalCompositeOperation='lighter';
  think(w/800,N.map(proj));
  a+=calm?.0015:.005;requestAnimationFrame(frame);}

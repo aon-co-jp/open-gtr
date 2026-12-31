@@ -5,6 +5,11 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 pub const PAPERS: [&str; 7] = ["keep", "a3", "a4", "a5", "b4", "b5", "letter"];
+/// Heights for pictures and video, given in place of a paper size.
+pub const SIZES: [&str; 4] = ["2160p", "1080p", "720p", "480p"];
+pub const IMAGES: [&str; 6] = ["png", "jpg", "webp", "bmp", "gif", "tiff"];
+pub const AUDIO: [&str; 6] = ["mp3", "wav", "flac", "m4a", "ogg", "opus"];
+pub const VIDEO: [&str; 5] = ["mp4", "mkv", "webm", "mov", "avi"];
 pub const DPIS: [u32; 5] = [72, 96, 150, 300, 600];
 /// UTF-8, comma separated; the 13th setting keeps "=..." as text, never a formula.
 const CSV_FILTER: &str = "CSV:44,34,76,1,,0,false,true,false,false,false,0,false";
@@ -28,8 +33,8 @@ impl Default for Options {
 
 impl Options {
     pub fn check(&self) -> Result<(), String> {
-        if !PAPERS.contains(&self.paper.as_str()) {
-            return Err(format!("paper must be one of {}", PAPERS.join(", ")));
+        if !PAPERS.contains(&self.paper.as_str()) && !SIZES.contains(&self.paper.as_str()) {
+            return Err(format!("size must be one of {}, {}", PAPERS.join(", "), SIZES.join(", ")));
         }
         if !DPIS.contains(&self.dpi) {
             return Err("dpi must be 72, 96, 150, 300 or 600".into());
@@ -83,7 +88,11 @@ fn browser() -> Result<PathBuf, String> {
     program(&["google-chrome", "chromium", "chromium-browser", "microsoft-edge"], &fixed, "Chrome または Edge")
 }
 
-fn run(mut command: Command) -> Result<(), String> {
+fn run(command: Command) -> Result<(), String> {
+    run_for(command, 180)
+}
+
+fn run_for(mut command: Command, seconds: u64) -> Result<(), String> {
     let name = command.get_program().to_string_lossy().into_owned();
     let mut child = command
         .stdin(Stdio::null())
@@ -96,7 +105,7 @@ fn run(mut command: Command) -> Result<(), String> {
         match child.try_wait() {
             Ok(Some(status)) if status.success() => return Ok(()),
             Ok(Some(status)) => return Err(format!("{name} failed ({status})")),
-            Ok(None) if start.elapsed() < Duration::from_secs(180) => std::thread::sleep(Duration::from_millis(100)),
+            Ok(None) if start.elapsed() < Duration::from_secs(seconds) => std::thread::sleep(Duration::from_millis(100)),
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -177,7 +186,7 @@ fn gs(work_out: &Path) -> Result<Command, String> {
 
 /// Scales every page to the chosen paper and reduces pictures to the chosen resolution.
 fn resize(pdf: &Path, options: &Options, work: &Path) -> Result<PathBuf, String> {
-    if options.paper == "keep" {
+    if !PAPERS[1..].contains(&options.paper.as_str()) {
         return Ok(pdf.to_path_buf());
     }
     let out = work.join("resized.pdf");
@@ -229,6 +238,54 @@ fn pdf_to_xlsx(pdf: &Path, work: &Path) -> Result<PathBuf, String> {
     office(&csv, "xlsx", Some(CSV_FILTER), work)
 }
 
+fn ffmpeg() -> Result<PathBuf, String> {
+    let fixed = [PathBuf::from("/opt/homebrew/bin/ffmpeg"), PathBuf::from("/usr/local/bin/ffmpeg")];
+    program(&["ffmpeg"], &fixed, "FFmpeg")
+}
+
+/// Pictures, sound and video, including the sound of a video.
+fn media(input: &Path, from: &str, to: &str, options: &Options, work: &Path) -> Result<PathBuf, String> {
+    let picture = |e: &str| IMAGES.contains(&e) || e == "jpeg" || e == "tif";
+    let audio = |e: &str| AUDIO.contains(&e) || e == "aac" || e == "wma" || e == "aiff";
+    let video = |e: &str| VIDEO.contains(&e) || e == "m4v" || e == "wmv" || e == "flv" || e == "mpg" || e == "ts";
+    let allowed = (picture(from) && IMAGES.contains(&to))
+        || (from == "gif" && VIDEO.contains(&to))
+        || (audio(from) && AUDIO.contains(&to))
+        || (video(from) && (VIDEO.contains(&to) || AUDIO.contains(&to) || IMAGES.contains(&to)));
+    if !allowed {
+        return Err(format!("cannot convert .{from} to .{to}"));
+    }
+    let out = work.join(format!("media.{to}"));
+    let mut command = Command::new(ffmpeg()?);
+    // Only local files: a crafted input must not make FFmpeg open addresses.
+    command.args(["-nostdin", "-y", "-v", "error", "-protocol_whitelist", "file,pipe", "-i"]).arg(input);
+    if AUDIO.contains(&to) {
+        command.arg("-vn");
+    } else {
+        let mut filters = Vec::new();
+        if let Some(height) = options.paper.strip_suffix('p').filter(|h| h.parse::<u32>().is_ok()) {
+            filters.push(format!("scale=-2:{height}"));
+        }
+        if VIDEO.contains(&to) {
+            // Most players need even sizes and 4:2:0 colour.
+            filters.push("scale=trunc(iw/2)*2:trunc(ih/2)*2".to_string());
+            filters.push("format=yuv420p".to_string());
+        }
+        if !filters.is_empty() {
+            command.arg("-vf").arg(filters.join(","));
+        }
+        if IMAGES.contains(&to) && to != "gif" {
+            command.args(["-frames:v", "1"]);
+        }
+    }
+    command.arg(&out);
+    run_for(command, 1800)?;
+    if !out.is_file() {
+        return Err("FFmpeg could not convert this file".into());
+    }
+    Ok(out)
+}
+
 /// Makes `<something>.<to>` inside the working folder from a file or a web address.
 pub fn convert(source: &str, to: &str, options: &Options, work: &Path) -> Result<PathBuf, String> {
     options.check()?;
@@ -246,6 +303,7 @@ pub fn convert(source: &str, to: &str, options: &Options, work: &Path) -> Result
     let from = extension(&input);
     let is_office = OFFICE.contains(&from.as_str());
     match (from.as_str(), to) {
+        ("png" | "jpg" | "jpeg", "pdf") => resize(&office(&input, "pdf", None, work)?, options, work),
         ("html" | "htm", "pdf") => resize(&print_page(&file_url(&input), work)?, options, work),
         (_, "pdf") if is_office => resize(&office(&input, "pdf", (from == "csv").then_some(CSV_FILTER), work)?, options, work),
         ("pdf", "pdf") => resize(&input, options, work),
@@ -265,7 +323,7 @@ pub fn convert(source: &str, to: &str, options: &Options, work: &Path) -> Result
             }
             Ok(out)
         }
-        _ => Err(format!("cannot convert .{from} to .{to}")),
+        _ => media(&input, &from, to, options, work),
     }
 }
 
