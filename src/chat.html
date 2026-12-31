@@ -16,6 +16,16 @@ Linux:    Environment="OLLAMA_ORIGINS=https://open-gtr.com,https://www.open-gtr.
 <script>
 (()=>{
 const $=i=>document.getElementById(i),base='http://127.0.0.1:11434',history=[];let busy=false;
+/* English conversation lesson: asked first, started by はい or yes. */
+let asked=false,lesson=false,start=false;
+const TEACHER='You are a friendly English conversation teacher for a Japanese speaker. Speak short, easy English and add a Japanese translation under it. Ask one question at a time and wait for the answer. When the learner makes a mistake, show the corrected sentence and explain it briefly in Japanese.';
+function talk(t){const q=t.normalize('NFKC').toLowerCase().replace(/[\s。.!?]+$/,'');
+ if(lesson&&/^(終了|やめる|おわり|stop|end)$/.test(q)){lesson=false;add('あなた / You',t);add('open-gtr','英会話レッスンを終了しました。');return true;}
+ if(asked){asked=false;
+  if(/^(はい|yes|y)$/.test(q)){lesson=start=true;return false;}
+  if(/^(いいえ|no|n)$/.test(q)){add('あなた / You',t);add('open-gtr','わかりました。レッスンは始めません。');return true;}}
+ if(!lesson&&q.length<=20&&/英会話|^英語/.test(q)&&!/訳/.test(q)){asked=true;add('あなた / You',t);add('open-gtr','英会話レッスンを開始しますか？(はい / YES)');return true;}
+ return false;}
 const say=t=>$('st').textContent=t;
 /* Never read these from a chosen folder: secrets, dependencies and build output. */
 const SKIP=/(^|\/)(\.git|node_modules|target|dist|build|\.ssh|\.aws)\/|(^|\/)\.env|\.(pem|key|p12|pfx|jks|keystore|asc|gpg)$|(^|\/)id_(rsa|ed25519|ecdsa)|token|secret|password|credential|パスワード|暗証/i;
@@ -26,7 +36,8 @@ async function connect(){try{const r=await fetch(base+'/api/tags');if(!r.ok)thro
 $('cn').onclick=connect;
 const b64=f=>new Promise((ok,ng)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=ng;r.readAsDataURL(f);});
 $('fm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{
- if(!$('md').value&&!await connect())return;
+ if(!$('fl').files.length&&!$('fd').files.length&&talk($('tx').value.trim())){$('tx').value='';return;}
+ if(!$('md').value&&!await connect()){asked=start;lesson=lesson&&!start;start=false;return;}
  let text=$('tx').value.trim();const images=[],names=[];
  for(const f of $('fl').files){const img=f.type.startsWith('image/');if(f.size>(img?8e6:2e5)){say('大きすぎます / Too large: '+f.name);return;}
   if(img)images.push(await b64(f));else{const t=await f.text();if(t.includes('\0')){say('読めない形式です / Unsupported: '+f.name);return;}text+=`\n\n--- ${gtrZip.path(f)} ---\n${t}`;}names.push(gtrZip.path(f));}
@@ -36,9 +47,9 @@ $('fm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{
   total+=t.length;text+=`\n\n--- ${path} ---\n${t}`;names.push(path);}
  if(left)say(left+' 件は読みませんでした / files skipped');
  if(!text&&!images.length)return;
- const msg={role:'user',content:text};if(images.length)msg.images=images;
+ const msg={role:'user',content:start?'英会話レッスンを始めてください。Start the lesson.':text};start=false;if(images.length)msg.images=images;
  add('あなた / You',$('tx').value+(names.length?` [${names.slice(0,20).join(', ')}${names.length>20?' …':''}]`:''));const out=add($('md').value,'…');
- const r=await fetch(base+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:$('md').value,options:{num_ctx:Math.min(65536,Math.max(8192,text.length+8192))},messages:[{role:'system',content:'When you write whole files, put each in its own code block and write the relative file path after the language on the opening fence, for example ```rust src/main.rs'},...history,msg]})});
+ const r=await fetch(base+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:$('md').value,options:{num_ctx:Math.min(65536,Math.max(8192,text.length+8192))},messages:[{role:'system',content:(lesson?TEACHER+' ':'')+'When you write whole files, put each in its own code block and write the relative file path after the language on the opening fence, for example ```rust src/main.rs'},...history,msg]})});
  if(!r.ok){out.textContent='エラー / Error '+r.status;return;}
  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',ans='';
  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const ls=buf.split('\n');buf=ls.pop();
