@@ -31,7 +31,7 @@ open-sandbox auto site/index.html --run --port 8080</pre>
 <p><small>Python 3.10 以上が必要です。Linux と Windows の WSL2 では bubblewrap を使います(こちらを推奨)。Windows の AppContainer は試験段階で、悪意のあるプログラムを防ぐ境界としては使えません。macOS の手元での隔離は未対応です。場所:Windows は <code>インストール先\sandbox\open-sandbox.cmd</code>、Linux の deb は <code>open-sandbox</code>、ほかは <a href="https://github.com/aon-co-jp/open-gtr/releases/latest">open-gtr-sandbox.zip</a>(次の版から)。<br>
 Needs Python 3.10+. Linux and WSL2 use bubblewrap (recommended). The Windows AppContainer path is experimental and is not a security boundary against hostile code. Local isolation on macOS is not supported.</small></p>
 <h2>VS Code 拡張 / VS Code extension</h2>
-<p><a href="https://github.com/aon-co-jp/open-gtr/releases/latest">open-gtr-vscode.vsix</a>(次の版から)。複数のフォルダーとファイルをマウスでもパス入力でも指定でき、エディターで範囲に色を付けて、ローカル AI と相談できます。<br>
+<p><a href="https://github.com/aon-co-jp/open-gtr/releases/latest">open-gtr-vscode.vsix</a>(v0.2.0)。複数のフォルダーとファイルをマウスでもパス入力でも指定でき、エディターで範囲に色を付けて、ローカル AI と相談できます。<br>
 Add several folders and files by mouse or typed path, mark ranges in color in the editor, and ask your local model. <code>code --install-extension open-gtr-vscode.vsix</code></p>
 <h2>ファイル変換 / File conversion</h2>
 <p>ダウンロード版で、Word・Excel・HTML・Web ページを PDF に、PDF を画像(PNG・JPG)・Word・Excel・HTML に変換できます。用紙サイズと解像度も選べます。ファイルは PC の外に送りません。画像(PNG・JPG・WebP・BMP・GIF・TIFF)、音声(MP3・WAV・FLAC・M4A・OGG・Opus)、動画(MP4・MKV・WebM・MOV・AVI)の相互変換もできます。<br>
@@ -57,7 +57,7 @@ Images, audio and video convert too. In the downloaded app: Office files and web
 <h2>使い方 / How to use</h2>
 <ol>
 <li><a href="https://ollama.com/download">Ollama</a> を入れる / Install Ollama.</li>
-<li><a href="https://github.com/aon-co-jp/open-gtr/releases/latest">open-gtr をダウンロード / Download open-gtr</a> (Windows は setup.exe、macOS は dmg、Linux は deb。次の版から)</li>
+<li><a href="https://github.com/aon-co-jp/open-gtr/releases/latest">open-gtr をダウンロード / Download open-gtr</a> (Windows は setup.exe、macOS は dmg、Linux は deb。v0.2.0)</li>
 <li>モデルを入れる(数GB。小さい PC は 4b)/ Install a model (a few GB; use 4b on a small PC):
 <pre>gtr models install qwen3.5:4b --download-ok</pre></li>
 <li>インストーラーで入れた場合は「open-gtr」を開くだけです。単体ファイルの場合は、ダウンロードしたファイルを起動する(Windows はダブルクリック)。ブラウザが開きます。開かないときは <code>http://127.0.0.1:8199/</code>。<br>
