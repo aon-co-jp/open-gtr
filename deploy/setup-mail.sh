@@ -13,7 +13,7 @@ case "$pass" in ''|*[!A-Za-z0-9]*) echo "letters and digits only / 英数字だ�
 user=$(printf '%s' "$mail" | sed 's/@/%40/')
 umask 077
 cat > /etc/open-gtr.env <<END
-GTR_PUBLIC_HOSTS=easy-web.tokyo,runo.tokyo
+GTR_PUBLIC_HOSTS=open-gtr.com,www.open-gtr.com
 GTR_LOGIN_EMAILS=$mail
 GTR_MAIL_FROM=$mail
 GTR_SMTP_URL=smtps://$user:$pass@smtp.gmail.com

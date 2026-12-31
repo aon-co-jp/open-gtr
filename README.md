@@ -75,7 +75,7 @@ The core is native Rust. `npm/` is the install wrapper and `sdk/typescript/` cal
 
 ## チャット・翻訳・検索・ログイン(2026-12-30)
 - `gtr web`: 画面でチャット・翻訳・検索・GGUF の UPLOAD。チャットと翻訳は Ollama、検索は aruaru-search(4610番)が必要。
-- 公開する場合は `GTR_PUBLIC_HOSTS`(例 `easy-web.tokyo,runo.tokyo`)、`GTR_LOGIN_EMAILS`(ログインできるアドレス)、`GTR_SMTP_URL`、`GTR_MAIL_FROM` を設定。ワンタイムパスワードをメールで送る。
+- 公開する場合は `GTR_PUBLIC_HOSTS`(例 `open-gtr.com,www.open-gtr.com`)、`GTR_LOGIN_EMAILS`(ログインできるアドレス)、`GTR_SMTP_URL`、`GTR_MAIL_FROM` を設定。ワンタイムパスワードをメールで送る。
 - `gtr api`: 他のプログラム用(`aruaru_llm.Llm/` の GenerateQwen・Chat・Translate・Rerank・Search)。この PC 内専用で、公開しない。
 - クラウドのモデル(任意・有料): サーバーに `ANTHROPIC_API_KEY`・`GEMINI_API_KEY`・`DEEPSEEK_API_KEY` を設定したものだけ、画面のチャットと翻訳で選べる(Claude、Gemini、DeepSeek)。1日の上限は合計で `GTR_CLOUD_DAILY_USD`(既定 2 ドル、再起動で 0 に戻る)。入力は選んだ会社へ送られる(DeepSeek は中国の会社)。`gtr api` からは使えない。実際の API 呼び出しは未確認。画面を開いたときに(6時間ごとに)各社のモデル一覧を調べ、同じ系統の新しい版があれば自動でそちらに切り替える(料金は未確認なので、上限の計算では2倍で数える)。`deepseek-flash` は DeepSeek 側が最新版に向ける名前。
 - `gtr models`: おすすめのローカル LLM の一覧・導入(`--download-ok`)・GGUF の登録。
