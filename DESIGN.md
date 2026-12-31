@@ -19,3 +19,21 @@
 
 ## 完了の条件
 ビルドと全テストが成功 / 旧と同じ応答 / 全呼び出し元が接続成功 / 戻し方を確認済み。
+
+## 追加の方針(2026-12-31): 適材適所
+新しく作らず、RPoem にある部品を使う。土台は hyper + tokio(`open-runo-poem-compat` がその形)。
+
+| 要件 | 使うもの | 現状 |
+|---|---|---|
+| VersionLessAPI | `open-runo-versionless-api`(名前変更・既定値・非推奨) | 部品あり。`llm/` には未接続 |
+| 呼び出し方式 | Connect(POST + JSON)、`open-runo-connect-*` | `llm/` は Connect 形式。部品への置き換えは未実施 |
+| Cosmo有料版の互換 | `open-runo-scim`(SCIM 2.0)、`open-runo-federation` | 部品あり(federation は簡易版)。SSO(OIDC)の専用部品は見当たらず未実装扱い |
+| Tauri互換 | `open-runo-openapi` の invoke 定義・TypeScript クライアント出力 | 未接続 |
+| WASM | ブラウザー側の軽い処理だけ(入力の検査、画像の前処理など) | 未実装。AIの推論はサーバーか利用者のPC |
+
+### 順番
+1. 移植した中身を旧版と同じ動きで入れ替える(機能は変えない)
+2. VersionLessAPI を接続(欄は足すだけ、古い呼び出しを壊さない)
+3. Tauri 向けの定義を出力し、デスクトップ版で使う
+4. SCIM → SSO。利用者が1人の間は急がず、公開窓口は認証なしで開けない
+5. WASM は効果を計ってから入れる
