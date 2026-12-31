@@ -177,6 +177,62 @@ async fn run(headers: &HeaderMap, site: Data<&Arc<Site>>, body: poem::Body) -> R
     }
 }
 
+/// Converts an uploaded file, or a web address, and sends the result back.
+/// Only for this PC: a web page shown to others must not make this PC fetch addresses.
+#[handler]
+async fn convert(headers: &HeaderMap, site: Data<&Arc<Site>>, body: poem::Body) -> Response {
+    if let Err(r) = guard(headers, &site, "application/octet-stream") {
+        return r;
+    }
+    if !site.public_hosts.is_empty() {
+        return fail(StatusCode::FORBIDDEN, "permission_denied", "conversion works only on your own PC".into());
+    }
+    let bad = |m: String| fail(StatusCode::BAD_REQUEST, "invalid_argument", m);
+    let from = value(headers, "x-from").to_ascii_lowercase();
+    let to = value(headers, "x-to").to_string();
+    let plain = |s: &str| (1..=5).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric());
+    if !plain(&from) || !plain(&to) {
+        return bad("bad file type".into());
+    }
+    let number = |name, default| value(headers, name).parse().unwrap_or(default);
+    let paper = value(headers, "x-paper");
+    let options = crate::convert::Options {
+        paper: if paper.is_empty() { "keep".into() } else { paper.into() },
+        dpi: number("x-dpi", 150),
+        page: number("x-page", 1),
+    };
+    let Ok(bytes) = body.into_bytes_limit(50 * 1024 * 1024).await else {
+        return bad("file too large (50MB)".into());
+    };
+    let name = to.clone();
+    let done = tokio::task::spawn_blocking(move || {
+        let work = crate::convert::Work::new()?;
+        let source = if from == "url" {
+            let url = String::from_utf8(bytes.to_vec()).map_err(|_| "bad address")?;
+            let url = url.trim().to_string();
+            if !(url.starts_with("http://") || url.starts_with("https://")) {
+                return Err("enter an http or https address".to_string());
+            }
+            url
+        } else {
+            let file = work.0.join(format!("input.{from}"));
+            std::fs::write(&file, &bytes).map_err(|e| e.to_string())?;
+            file.to_string_lossy().into_owned()
+        };
+        let made = crate::convert::convert(&source, &to, &options, &work.0)?;
+        std::fs::read(made).map_err(|e| e.to_string())
+    })
+    .await;
+    match done {
+        Ok(Ok(data)) => data
+            .with_content_type("application/octet-stream")
+            .with_header("content-disposition", format!("attachment; filename=\"converted.{name}\""))
+            .into_response(),
+        Ok(Err(e)) => bad(e),
+        Err(e) => fail(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
+    }
+}
+
 #[derive(serde::Deserialize)]
 struct LoginRequest {
     email: String,
@@ -401,6 +457,7 @@ pub fn serve(port: u16) -> Result<(), String> {
         .at("/open_gtr.Gtr/Doctor", post(doctor))
         .at("/open_gtr.Gtr/Run", post(run))
         .at("/open_gtr.Gtr/Upload", post(upload))
+        .at("/open_gtr.Gtr/Convert", post(convert))
         .at("/open_gtr.Gtr/:method", post(assist))
         .data(site);
     update_engine();

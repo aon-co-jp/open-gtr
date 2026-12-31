@@ -20,7 +20,7 @@ const TOOLS: [Tool; 3] = [
 ];
 
 /// Looks next to gtr, on PATH and where the open-cuda installer puts its program.
-fn find(program: &str) -> Option<PathBuf> {
+pub fn find(program: &str) -> Option<PathBuf> {
     let file = format!("{program}{}", std::env::consts::EXE_SUFFIX);
     let beside = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from));
     let installed = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Programs").join("opencuda-diag"));

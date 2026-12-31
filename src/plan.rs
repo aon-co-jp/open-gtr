@@ -4,6 +4,7 @@ pub const HELP: &str = "gtr - local coding agent and media tools
   gtr doctor                                   check installed tools
   gtr tools                                    sister projects found on this PC
   gtr diag                                     check this PC with those projects
+  gtr convert <file|URL> <out> [paper] [dpi] [page]   office, web page, PDF, image
   gtr serve <model> --download-ok              start mistral.rs on localhost:1234
   gtr code [codex args]                        Codex using the local model
   gtr image <prompt> <out.png> --model M --download-ok
@@ -44,6 +45,7 @@ pub enum Action {
     Help,
     Doctor,
     Tools,
+    Convert { source: String, out: String, options: crate::convert::Options },
     Diag,
     Web { port: u16 },
     Api { port: u16 },
@@ -179,6 +181,20 @@ pub fn plan(args: &[String]) -> Result<Action, String> {
         ("bench", []) => Ok(Action::Bench),
         ("tools", []) => Ok(Action::Tools),
         ("diag", []) => Ok(Action::Diag),
+        ("convert", [source, out, more @ ..]) if more.len() <= 3 => {
+            let mut options = crate::convert::Options::default();
+            if let Some(paper) = more.first() {
+                options.paper = paper.to_ascii_lowercase();
+            }
+            if let Some(dpi) = more.get(1) {
+                options.dpi = dpi.parse().map_err(|_| "bad dpi")?;
+            }
+            if let Some(page) = more.get(2) {
+                options.page = page.parse().map_err(|_| "bad page")?;
+            }
+            options.check()?;
+            Ok(Action::Convert { source: source.to_string(), out: out.to_string(), options })
+        }
         ("plan", [params]) => params
             .parse::<f64>()
             .ok()

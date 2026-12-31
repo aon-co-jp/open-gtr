@@ -1,7 +1,9 @@
 <h2>静止画の生成AI / Image generation</h2>
 <textarea id="ip" rows="2" style="width:100%;box-sizing:border-box" aria-label="image prompt" placeholder="例: 夕焼けの富士山 / e.g. mount Fuji at sunset"></textarea>
 <p><select id="ie" aria-label="engine"><option value="cg">CG (Ollama)</option><option value="sd">写真風 / Photo style (Stable Diffusion WebUI)</option></select>
-<button type="button" id="ig">静止画を作る / Generate</button> <button type="button" id="is">画像を保存 / Save image</button> <span id="ist" role="status"></span></p>
+<button type="button" id="ig">静止画を作る / Generate</button> <select id="ift" aria-label="format"><option value="png">PNG</option><option value="jpeg">JPG</option></select>
+<button type="button" id="is">画像を保存 / Save image</button> <span id="ist" role="status"></span></p>
+<p><small>PNG の方が画像はきれいですが、データ量は増えます。JPG は少し画質が落ちますが、データが小さくなります。<br>PNG looks better, but the file is larger. JPG loses a little quality, but the file is smaller.</small></p>
 <img id="ii" alt="" hidden style="width:100%;border-radius:12px">
 <iframe id="if" sandbox="allow-scripts" title="image preview" hidden style="width:100%;aspect-ratio:16/9;border:0;background:#000;border-radius:12px"></iframe>
 <details><summary>写真風の設定 / Photo style setup</summary><p>Stable Diffusion WebUI または Forge と、そのモデルを自分で入れ、次の指定を付けて起動します。/ Install it with a model yourself and start it with:</p>
@@ -52,7 +54,11 @@ $('ig').onclick=async()=>{const want=$('ip').value.trim();if(!want){tellImage('�
    if(!r.ok)throw r.status;const bin=atob((await r.json()).images[0]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);show(new Blob([u],{type:'image/png'}));
   }else{$('if').srcdoc=page(await ask('Write only the JavaScript body of function draw(ctx,t,w,h) that paints one detailed still picture on a Canvas 2D context. '+RULES,want),0,true);}
  }catch(x){tellImage('失敗しました。AIのソフトが起動しているか確認してください / Failed: '+x);}finally{$('ig').disabled=false;}};
-$('is').onclick=()=>{if(still)gtrSave(still,'open-gtr-image.png');else tellImage('先に作ってください / Generate first');};
+$('is').onclick=async()=>{if(!still){tellImage('先に作ってください / Generate first');return;}
+ if($('ift').value==='png'){gtrSave(still,'open-gtr-image.png');return;}
+ try{const bmp=await createImageBitmap(still),c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0);
+  c.toBlob(b=>b?gtrSave(b,'open-gtr-image.jpg'):tellImage('保存できません / Could not save'),'image/jpeg',0.92);
+ }catch(x){tellImage('保存できません / Could not save: '+x);}};
 const play=s=>{const code=$('code').value.trim();if(!code){say('先に AI で作ってください / Generate first');return;}say(s?'録画中 / Recording…':'');$('fr').srcdoc=page(code,s);};
 addEventListener('message',e=>{if(e.source!==$('fr').contentWindow||!e.data)return;
  if(e.data.error)say('プログラムの失敗 / Code error: '+String(e.data.error).slice(0,200));

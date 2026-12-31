@@ -4,6 +4,7 @@ mod auth;
 mod check;
 mod cloud;
 mod compat;
+mod convert;
 mod link;
 mod llm;
 mod plan;
@@ -34,6 +35,7 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("plugin rfold  on      fit, optimize");
             println!("plugin candle {}", plugins::LIST_CANDLE);
         }
+        plan::Action::Convert { source, out, options } => convert::command(&source, &out, &options)?,
         plan::Action::Tools => println!("{}", tools::list().join("\n")),
         plan::Action::Diag => println!("{}", tools::diagnose()),
         plan::Action::Web { port } => web::serve(port)?,

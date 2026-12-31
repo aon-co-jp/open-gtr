@@ -13,3 +13,7 @@
 ## 2026-12-31 連携と配布 / tools and packages
 - 日本語: `gtr tools`・`gtr diag`(open-diag・x3mem・open-cuda を見つけて実行、aruaru-search の起動を確認)、PWA、Android/TV 用 apk、Windows/Linux/macOS のインストーラー(GitHub Actions)を追加。open-directx は呼び出せる機能がまだ無い。実機での確認は未実施。再開: 「open-gtr の続き。PORTING.md の末尾を読んで」
 - English: added `gtr tools` / `gtr diag` (finds and runs open-diag, x3mem, open-cuda; checks aruaru-search), a PWA, an Android/TV apk and Windows/Linux/macOS installers built by GitHub Actions. open-directx has nothing to call yet. Not tried on real devices. Resume: "continue open-gtr, read the end of PORTING.md".
+
+## 2026-12-31 静止画とファイル変換 / images and conversion
+- 日本語: 静止画生成(ローカルAIのCG、または Stable Diffusion WebUI。PNG/JPG 選択)と、`gtr convert`・画面の「ファイル変換」(文書・Web→PDF、PDF→画像・docx・xlsx・html、用紙と dpi)を追加。LibreOffice・Ghostscript・Chrome/Edge が必要。Linux で確認、Windows・実物の Ollama と SD では未確認。
+- English: added still images (CG by a local model or Stable Diffusion WebUI, PNG/JPG) and `gtr convert` plus a web form (office/web to PDF, PDF to image/docx/xlsx/html, paper and dpi). Needs LibreOffice, Ghostscript and Chrome/Edge. Checked on Linux; not on Windows or with real Ollama/SD.
