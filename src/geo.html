@@ -1,0 +1,85 @@
+<script>
+/* Shared by the CAD pages: closed meshes, 3D preview, three views and file writers. */
+/* ---- shapes: every part is a closed triangle mesh, in metres (x forward, y left, z up) ---- */
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l);};
+let parts=[];
+function add(name,v,f){let vol=0;for(const[a,b,c]of f)vol+=dot(v[a],cross(v[b],v[c]));if(vol<0)f=f.map(t=>[t[0],t[2],t[1]]);parts.push({name,v,f});}
+/* rings of equal size joined into a tube with flat ends */
+function rings(name,rs){const n=rs[0].length,v=rs.flat(),f=[];for(let i=0;i+1<rs.length;i++)for(let k=0;k<n;k++){const a=i*n+k,b=i*n+(k+1)%n,c=a+n,d=b+n;f.push([a,b,d],[a,d,c]);}
+ const last=(rs.length-1)*n;for(let k=1;k+1<n;k++){f.push([0,k+1,k],[last,last+k,last+k+1]);}add(name,v,f);}
+/* sections along x: [x, width, height, centre z, centre y]; e = 2 round, 6 boxy */
+function loft(name,secs,e=2,n=16){rings(name,secs.map(([x,w,h,z,y=0])=>Array.from({length:n},(_,k)=>{const t=k/n*2*Math.PI,c=Math.cos(t),s=Math.sin(t);return[x,y+Math.sign(c)*Math.abs(c)**(2/e)*w/2,z+Math.sign(s)*Math.abs(s)**(2/e)*h/2];})));}
+function tube(name,p,q,r1,r2=r1,n=14){const d=unit(sub(q,p)),a=unit(cross(d,Math.abs(d[2])>.9?[1,0,0]:[0,0,1])),b=cross(d,a);
+ rings(name,[[p,r1],[q,r2]].map(([c,r])=>Array.from({length:n},(_,k)=>{const t=k/n*2*Math.PI;return c.map((x,i)=>x+r*(a[i]*Math.cos(t)+b[i]*Math.sin(t)));})));}
+/* a flat polygon pushed by a vector */
+const slab=(name,poly,d)=>rings(name,[poly,poly.map(p=>p.map((x,i)=>x+d[i]))]);
+const box=(name,c,s)=>{const[x,y,z]=c,[a,b,h]=s.map(v=>v/2);slab(name,[[x-a,y-b,z-h],[x+a,y-b,z-h],[x+a,y+b,z-h],[x-a,y+b,z-h]],[0,0,2*h]);};
+const wheel=(name,x,y,z,r,w)=>{tube(name+'_tyre',[x,y-w/2,z],[x,y+w/2,z],r,r,24);tube(name+'_hub',[x,y-w/2-.02*r,z],[x,y+w/2+.02*r,z],r*.45,r*.45,12);};
+function rotor(name,c,d,blades=3){tube(name+'_hub',[c[0],c[1],c[2]-d*.02],[c[0],c[1],c[2]+d*.025],d*.035);
+ for(let k=0;k<blades;k++){const t=k/blades*2*Math.PI+.3,u=[Math.cos(t),Math.sin(t)],s=[-u[1]*d*.028,u[0]*d*.028],at=(r,m)=>[c[0]+u[0]*r+s[0]*m,c[1]+u[1]*r+s[1]*m,c[2]];slab(name+'_blade'+(k+1),[at(d*.03,-1),at(d/2,-.6),at(d/2,.6),at(d*.03,1)],[0,0,d*.006]);}}
+/* ---- 3D preview ---- */
+let ry=-.7,rx=.35;
+const tris=()=>parts.flatMap(p=>p.f.map(t=>({p,v:t.map(i=>p.v[i])})));
+function bounds(){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const p of parts)for(const v of p.v)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],v[i]);hi[i]=Math.max(hi[i],v[i]);}return{lo,hi,size:hi.map((x,i)=>x-lo[i])};}
+function draw(){const c=$('view'),x=c.getContext('2d'),b=bounds(),m=b.lo.map((v,i)=>(v+b.hi[i])/2),k=Math.min(c.width*.85/Math.hypot(...b.size),c.height*.9/Math.max(b.size[2]*1.15,Math.hypot(...b.size)*.5)),cy=Math.cos(ry),sy=Math.sin(ry),cx=Math.cos(rx),sx=Math.sin(rx);
+ const turn=v=>{const[a,d,e]=sub(v,m),u=a*cy-d*sy,w=a*sy+d*cy;return[u,e*cx+w*sx,w*cx-e*sx];};x.clearRect(0,0,c.width,c.height);
+ tris().map(t=>{const q=t.v.map(turn);return{q,z:q[0][2]+q[1][2]+q[2][2],p:t.p};}).sort((a,b)=>b.z-a.z).forEach(({q,p})=>{const n=unit(cross(sub(q[1],q[0]),sub(q[2],q[0]))),l=.45+.55*Math.abs(dot(n,unit([.3,.6,-.8])));
+  x.fillStyle=x.strokeStyle='rgb('+colour(p.name).map(v=>v*l|0)+')';x.beginPath();q.forEach((v,i)=>x[i?'lineTo':'moveTo'](c.width/2+v[0]*k,c.height/2-v[1]*k));x.closePath();x.fill();x.stroke();});}
+let drag;$('view').onpointerdown=e=>{drag=[e.clientX,e.clientY];$('view').setPointerCapture(e.pointerId);};$('view').onpointerup=()=>drag=null;
+$('view').onpointermove=e=>{if(!drag)return;ry+=(e.clientX-drag[0])*.01;rx=Math.max(-1.5,Math.min(1.5,rx+(e.clientY-drag[1])*.01));drag=[e.clientX,e.clientY];draw();};
+/* ---- three views (mm): sharp edges of every part ---- */
+function edges(){const out=[];for(const p of parts){const m=new Map();for(const t of p.f){const n=unit(cross(sub(p.v[t[1]],p.v[t[0]]),sub(p.v[t[2]],p.v[t[0]])));for(let i=0;i<3;i++){const a=t[i],b=t[(i+1)%3],key=a<b?a+'_'+b:b+'_'+a;(m.get(key)||m.set(key,{a,b,n:[]}).get(key)).n.push(n);}}
+  for(const{a,b,n}of m.values())if(n.length<2||dot(n[0],n[1])<.9)out.push([p.v[a],p.v[b]]);}return out;}
+function sheet(){const b=bounds(),mm=v=>Math.round(v*1000),[L,W,H]=b.size.map(mm),gap=Math.max(L,W,H)*.14,E=edges(),lines=[],texts=[],h=Math.max(L,W,H)*.028;
+ const views=[['SIDE',p=>[mm(p[0]-b.lo[0]),mm(p[2]-b.lo[2])],0,W+gap],['TOP',p=>[mm(p[0]-b.lo[0]),mm(p[1]-b.lo[1])],0,0],['FRONT',p=>[mm(p[1]-b.lo[1]),mm(p[2]-b.lo[2])],L+gap,W+gap]];
+ for(const[name,f,ox,oy]of views){const seen=new Set();for(const[p,q]of E){const a=f(p),c=f(q),k=[a,c].map(String).sort().join();if(seen.has(k)||(a[0]===c[0]&&a[1]===c[1]))continue;seen.add(k);lines.push([name,a[0]+ox,a[1]+oy,c[0]+ox,c[1]+oy]);}texts.push([ox,oy-h*3.2,name]);}
+ const dim=(x1,y1,x2,y2,t)=>{const up=x1===x2,tick=h*.6;lines.push(['DIM',x1,y1,x2,y2]);for(const[x,y]of[[x1,y1],[x2,y2]])lines.push(up?['DIM',x-tick,y,x+tick,y]:['DIM',x,y-tick,x,y+tick]);texts.push([(x1+x2)/2+(up?h*.5:-h*2),(y1+y2)/2+(up?0:-h*1.4),t]);};
+ dim(0,W+gap-h*1.2,L,W+gap-h*1.2,'L '+L);dim(L+h,0,L+h,W,'W '+W);dim(L+gap+W+h,W+gap,L+gap+W+h,W+gap+H,'H '+H);
+ texts.push([L+gap,h*2,'open-gtr concept (mm) - not for manufacture'],[L+gap,0,$('preset').value+' / '+new Date().toISOString().slice(0,10)]);
+ const xs=[...lines.flatMap(l=>[l[1],l[3]]),L+gap+h*26],ys=lines.flatMap(l=>[l[2],l[4]]),x0=Math.min(...xs)-h,x1=Math.max(...xs)+h,y0=Math.min(...ys,...texts.map(t=>t[1]))-h,y1=Math.max(...ys)+h*3;
+ return{lines,texts,h,x0,y0,w:x1-x0,hh:y1-y0};}
+function svg(){const s=sheet(),Y=y=>Math.round(s.y0+s.hh-y),esc=t=>t.replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;');
+ return'<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+s.x0+' 0 '+s.w+' '+s.hh+'" width="1600" height="'+Math.round(1600*s.hh/s.w)+'"><rect x="'+s.x0+'" width="'+s.w+'" height="'+s.hh+'" fill="#fff"/><path fill="none" stroke="#111" stroke-width="'+s.w/1600+'" d="'+s.lines.map(([,a,b,c,d])=>'M'+a+' '+Y(b)+'L'+c+' '+Y(d)).join('')+'"/>'+s.texts.map(([x,y,t])=>'<text x="'+x+'" y="'+Y(y)+'" font-family="sans-serif" font-size="'+s.h+'">'+esc(t)+'</text>').join('')+'</svg>';}
+function dxf(){const s=sheet(),o=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1009','0','ENDSEC','0','SECTION','2','ENTITIES'];
+ for(const[layer,a,b,c,d]of s.lines)o.push('0','LINE','8',layer,'10',a,'20',b,'11',c,'21',d);for(const[x,y,t]of s.texts)o.push('0','TEXT','8','TEXT','10',x,'20',y,'40',s.h,'1',t);o.push('0','ENDSEC','0','EOF');return o.join('\r\n')+'\r\n';}
+/* ---- 3D files (mm) ---- */
+const f3=v=>(v*1000).toFixed(3);
+const normal=(p,t)=>unit(cross(sub(p.v[t[1]],p.v[t[0]]),sub(p.v[t[2]],p.v[t[0]])));
+function stl(){const o=['solid open-gtr'];for(const p of parts)for(const t of p.f){o.push('facet normal '+normal(p,t).map(x=>x.toFixed(5)).join(' '),'outer loop',...t.map(i=>'vertex '+p.v[i].map(f3).join(' ')),'endloop','endfacet');}o.push('endsolid open-gtr');return o.join('\n')+'\n';}
+function obj(){const o=['# open-gtr concept model, mm, z up'];let n=1;for(const p of parts){o.push('o '+p.name,...p.v.map(v=>'v '+v.map(f3).join(' ')),...p.f.map(t=>'f '+t.map(i=>i+n).join(' ')));n+=p.v.length;}return o.join('\n')+'\n';}
+/* STEP AP214, one faceted solid per part */
+function step(){const o=[];let id=0;const e=s=>{o.push('#'+(++id)+'='+s+';');return'#'+id;},real=v=>v.toFixed(6),point=v=>e("CARTESIAN_POINT('',("+v.map(f3)+"))"),dir=v=>e("DIRECTION('',("+v.map(real)+"))");
+ const app=e("APPLICATION_CONTEXT('automotive design')");e("APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,"+app+")");
+ const prod=e("PRODUCT('open-gtr','open-gtr concept','',("+e("PRODUCT_CONTEXT('',"+app+",'mechanical')")+"))");
+ const pd=e("PRODUCT_DEFINITION('design',''," +e("PRODUCT_DEFINITION_FORMATION('','',"+prod+")")+","+e("PRODUCT_DEFINITION_CONTEXT('part definition',"+app+",'design')")+")"),shape=e("PRODUCT_DEFINITION_SHAPE('','',"+pd+")");
+ const mm=e("(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.))"),rad=e("(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.))"),sr=e("(NAMED_UNIT(*)SI_UNIT($,.STERADIAN.)SOLID_ANGLE_UNIT())");
+ const tol=e("UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(0.01),"+mm+",'distance_accuracy_value','')");
+ const ctx=e("(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT(("+tol+"))GLOBAL_UNIT_ASSIGNED_CONTEXT(("+[mm,rad,sr]+"))REPRESENTATION_CONTEXT('',''))");
+ const solids=parts.map(p=>{const pts=p.v.map(point),faces=p.f.map(t=>{const plane=e("PLANE('',"+e("AXIS2_PLACEMENT_3D('',"+pts[t[0]]+","+dir(normal(p,t))+","+dir(unit(sub(p.v[t[1]],p.v[t[0]])))+")")+")");
+    return e("FACE_SURFACE('',("+e("FACE_OUTER_BOUND('',"+e("POLY_LOOP('',("+t.map(i=>pts[i])+"))")+",.T.)")+"),"+plane+",.T.)");});
+  return e("FACETED_BREP('"+p.name+"',"+e("CLOSED_SHELL('',("+faces+"))")+")");});
+ const origin=e("AXIS2_PLACEMENT_3D('',"+point([0,0,0])+","+dir([0,0,1])+","+dir([1,0,0])+")");
+ e("SHAPE_DEFINITION_REPRESENTATION("+shape+","+e("FACETED_BREP_SHAPE_REPRESENTATION('',("+[...solids,origin]+"),"+ctx+")")+")");
+ return"ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('open-gtr concept model'),'2;1');\nFILE_NAME('model.stp','"+new Date().toISOString().slice(0,19)+"',(''),(''),'open-gtr','open-gtr','');\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN'));\nENDSEC;\nDATA;\n"+o.join('\n')+"\nENDSEC;\nEND-ISO-10303-21;\n";}
+async function picture(type){const img=new Image(),url=URL.createObjectURL(new Blob([svg()],{type:'image/svg+xml'}));try{img.src=url;await img.decode();const c=document.createElement('canvas');c.width=2400;c.height=Math.round(2400*img.naturalHeight/img.naturalWidth);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+  const b=await new Promise((ok,ng)=>c.toBlob(b=>b?ok(b):ng(new Error('canvas')),type,.92));return{b,w:c.width,h:c.height};}finally{URL.revokeObjectURL(url);}}
+/* one A4 page holding the drawing as a JPEG */
+async function pdf(){const{b,w,h}=await picture('image/jpeg'),jpg=new Uint8Array(await b.arrayBuffer()),W=w>h?842:595,H=w>h?595:842,k=Math.min((W-40)/w,(H-40)/h),enc=new TextEncoder(),out=[],at=[];let n=0;
+ const put=x=>{const d=typeof x==='string'?enc.encode(x):x;out.push(d);n+=d.length;},ob=(i,head,data)=>{at[i]=n;put(i+' 0 obj\n'+head+'\n');if(data){put('stream\n');put(data);put('\nendstream\n');}put('endobj\n');};
+ const page='q '+w*k+' 0 0 '+h*k+' '+(W-w*k)/2+' '+(H-h*k)/2+' cm /I Do Q';put('%PDF-1.4\n');ob(1,'<</Type/Catalog/Pages 2 0 R>>');ob(2,'<</Type/Pages/Kids[3 0 R]/Count 1>>');ob(3,'<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+W+' '+H+']/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>');
+ ob(4,'<</Type/XObject/Subtype/Image/Width '+w+'/Height '+h+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+jpg.length+'>>',jpg);ob(5,'<</Length '+page.length+'>>',enc.encode(page));
+ const x=n;put('xref\n0 6\n0000000000 65535 f \n'+[1,2,3,4,5].map(i=>String(at[i]).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+x+'\n%%EOF\n');return new Blob(out,{type:'application/pdf'});}
+/* crash-analysis meshes (mm): nodes and triangles only; materials, welds and loads are left to the solver user */
+function mesh(){const nodes=[],tri=[];parts.forEach((p,k)=>{const n=nodes.length+1;nodes.push(...p.v);tri.push(...p.f.map(t=>({part:k+1,n:t.map(i=>i+n)})));});return{nodes,tri};}
+const w8=v=>String(v).padStart(8),short=v=>{const s=(v*1000).toFixed(2);return s.length>8?String(Math.round(v*1000)):s;};
+function dyna(){const{nodes,tri}=mesh(),o=['*KEYWORD','$ open-gtr concept mesh, mm. Geometry only.','*NODE'];nodes.forEach((v,i)=>o.push(w8(i+1)+v.map(c=>f3(c).padStart(16)).join('')));
+ parts.forEach((p,k)=>o.push('*PART',p.name.slice(0,70),[k+1,1,1].map(x=>String(x).padStart(10)).join('')));o.push('*ELEMENT_SHELL');tri.forEach((t,i)=>o.push([i+1,t.part,...t.n,t.n[2]].map(w8).join('')));o.push('*END');return o.join('\n')+'\n';}
+function inp(){const{nodes,tri}=mesh(),o=['*HEADING','open-gtr concept mesh, mm. Geometry only.','*NODE'];nodes.forEach((v,i)=>o.push((i+1)+', '+v.map(f3).join(', ')));
+ parts.forEach((p,k)=>{o.push('*ELEMENT, TYPE=S3, ELSET=P'+(k+1)+'_'+p.name.replace(/\W/g,'_').slice(0,60));tri.forEach((t,i)=>{if(t.part===k+1)o.push((i+1)+', '+t.n.join(', '));});});return o.join('\n')+'\n';}
+function nas(){const{nodes,tri}=mesh(),o=['$ open-gtr concept mesh, mm. Geometry only.','BEGIN BULK'];nodes.forEach((v,i)=>o.push('GRID    '+w8(i+1)+w8('')+v.map(c=>short(c).padStart(8)).join('')));
+ tri.forEach((t,i)=>o.push('CTRIA3  '+[i+1,t.part,...t.n].map(w8).join('')));o.push('ENDDATA');return o.join('\n')+'\n';}
+const text=(s,type='text/plain')=>new Blob([s],{type});
+const MAKE={stp:async()=>text(step()),dxf:async()=>text(dxf()),stl:async()=>text(stl()),obj:async()=>text(obj()),k:async()=>text(dyna()),inp:async()=>text(inp()),nas:async()=>text(nas()),svg:async()=>text(svg(),'image/svg+xml'),pdf,png:async()=>(await picture('image/png')).b,jpg:async()=>(await picture('image/jpeg')).b,json:async()=>text(JSON.stringify(window.DATA(),null,1),'application/json')};
+for(const ext of Object.keys(MAKE)){const b=document.createElement('button');b.type='button';b.dataset.ext=ext;b.textContent='.'+ext;b.onclick=async()=>{try{gtrZip.save(await MAKE[ext](),FILE+'.'+ext);}catch(x){say('保存できません / Could not save: '+x);}};$('dls').append(b);}
+const all=document.createElement('button');all.type='button';all.id='all';all.textContent='まとめて選んで保存・ZIP / Pick several';all.onclick=async()=>{say('作成中 / Preparing…');const files=[];for(const ext of Object.keys(MAKE))files.push([FILE+'.'+ext,await MAKE[ext]()]);say('');gtrPick(files,FILE+'.zip');};$('dls').append(' ',all);
+</script>

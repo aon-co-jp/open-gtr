@@ -3,6 +3,7 @@
 //! put a reverse proxy in front and set GTR_PUBLIC_HOSTS and GTR_LOGIN_EMAILS.
 use crate::auth::Auth;
 use crate::plan::{plan, Action};
+use poem::web::Html;
 use poem::{
     get, handler,
     http::{header, HeaderMap, StatusCode},
@@ -442,6 +443,16 @@ fn icon_large() -> impl IntoResponse {
     include_bytes!("../assets/icon-512.png").to_vec().with_content_type("image/png")
 }
 
+#[handler]
+fn cad() -> poem::web::Html<String> {
+    Html(with_engines(include_str!("cad.html")).replace("<!--GEO-->", include_str!("geo.html")))
+}
+
+#[handler]
+fn crash() -> poem::web::Html<&'static str> {
+    poem::web::Html(include_str!("crash.html"))
+}
+
 macro_rules! chant {
     ($name:ident, $file:literal) => {
         #[handler]
@@ -457,6 +468,8 @@ fn page_routes() -> Route {
     Route::new()
         .at("/", get(guide))
         .at("/healthz", get(healthz))
+        .at("/cad", get(cad))
+        .at("/crash", get(crash))
         .at("/chant-m.mp3", get(chant_male))
         .at("/chant-f.mp3", get(chant_female))
         .at("/manifest.webmanifest", get(manifest))
@@ -482,6 +495,8 @@ pub fn serve(port: u16) -> Result<(), String> {
     let app = Route::new()
         .at("/", get(index))
         .at("/create", get(guide))
+        .at("/cad", get(cad))
+        .at("/crash", get(crash))
         .at("/chant-m.mp3", get(chant_male))
         .at("/chant-f.mp3", get(chant_female))
         .at("/open_gtr.Gtr/RequestCode", post(request_code))

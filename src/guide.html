@@ -4,6 +4,7 @@
 <title>open-gtr — チャットとダウンロード / Chat and download</title>
 <style>body{font-family:sans-serif;max-width:40rem;margin:auto;padding:1rem;line-height:1.7}code,pre{background:#8882;padding:.1em .3em}pre{overflow-x:auto;padding:.6em}button,select{font-size:1rem;min-height:2.6rem;max-width:100%}canvas,video,iframe{max-width:100%}:focus-visible{outline:3px solid #0af;outline-offset:2px}@media(min-width:1600px){html{font-size:140%}}</style></head><body>
 <h1>open-gtr</h1>
+<p><a href="cad">🚗✈️🚀 乗り物・電車・ビルのCAD図面を作る / CAD drawings</a> / <a href="crash">💥 衝突・エアバッグのCGシミュレーター / Crash simulator</a></p>
 <script>
 function gtrSave(blob,name){if(window.GtrAndroid){const r=new FileReader();r.onload=()=>GtrAndroid.postMessage(JSON.stringify({name,data:r.result.split(',')[1]}));r.readAsDataURL(blob);return;}
 const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}

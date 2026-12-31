@@ -30,3 +30,5 @@
 - 2026-12-31 追記: 添付欄に複数ファイル・複数フォルダーの追加、一覧と削除、ZIP保存を追加。変換は複数まとめて ZIP、回路の形式も複数まとめて ZIP。 / Attach fields take several files and folders and can save them as ZIP; batch convert and multi-format circuit export download as ZIP.
   - 保存は一覧で選び、ZIP・1つずつ・フォルダーのまま(対応ブラウザ)から選択。チャットの複数コードもファイルとして保存。 / Pick from a list and save as ZIP, one by one, or keep folders; chat code blocks save as files.
 - 2026-12-31 追記: 祝詞の声に独自の「高く澄んだ浮遊感」を追加(誰の声も真似ない加工)。 / Added an original airy chant voice (imitates no one).
+- 2026-12-31 追記: /cad(乗り物の形と三面図。STEP/DXF/STL/OBJ/SVG/PDF/PNG/JPG)と /crash(簡易な衝突CG)を追加。コンセプトモデルで製造・安全評価には使えない。 / Added vehicle concept CAD at /cad and a simple crash animation at /crash.
+- 2026-12-31 追記: /cad に電車・懸垂式モノレール・リニア・二階建て・耐震/制振ビル、.k/.inp/.nas(形状メッシュのみ)、日英の参考検索(GitHub 自動、Google はリンクまたはローカルアプリ)を追加。 / Trains, monorail, maglev, double deck, seismic buildings, crash mesh files and JA/EN reference search.
