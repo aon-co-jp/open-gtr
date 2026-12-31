@@ -10,6 +10,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ci-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            ci-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}-
+            ci-${{ matrix.os }}-
       - run: cargo test
       - run: cargo build --release
       - uses: actions/upload-artifact@v4
