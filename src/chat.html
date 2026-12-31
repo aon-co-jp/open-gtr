@@ -37,6 +37,6 @@ $('fm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{
   for(const l of ls){if(!l)continue;const j=JSON.parse(l);if(j.error)throw j.error;ans+=j.message?.content||'';out.textContent=ans||'…';}}
  history.push(msg,{role:'assistant',content:ans});$('tx').value='';$('fl').value='';
 }catch(x){say('失敗しました / Failed: '+x);}finally{busy=false;}};
-$('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([history.map(m=>`## ${m.role}\n${m.content}\n`).join('\n')],{type:'text/markdown'}));a.download='open-gtr-chat.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+$('dl').onclick=()=>gtrSave(new Blob([history.map(m=>`## ${m.role}\n${m.content}\n`).join('\n')],{type:'text/markdown'}),'open-gtr-chat.md');
 })();
 </script>

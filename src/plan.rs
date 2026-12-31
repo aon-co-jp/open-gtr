@@ -2,6 +2,8 @@
 
 pub const HELP: &str = "gtr - local coding agent and media tools
   gtr doctor                                   check installed tools
+  gtr tools                                    sister projects found on this PC
+  gtr diag                                     check this PC with those projects
   gtr serve <model> --download-ok              start mistral.rs on localhost:1234
   gtr code [codex args]                        Codex using the local model
   gtr image <prompt> <out.png> --model M --download-ok
@@ -41,6 +43,8 @@ pub enum Op {
 pub enum Action {
     Help,
     Doctor,
+    Tools,
+    Diag,
     Web { port: u16 },
     Api { port: u16 },
     Page { port: u16 },
@@ -173,6 +177,8 @@ pub fn plan(args: &[String]) -> Result<Action, String> {
         ("help" | "--help" | "-h", _) => Ok(Action::Help),
         ("doctor", []) => Ok(Action::Doctor),
         ("bench", []) => Ok(Action::Bench),
+        ("tools", []) => Ok(Action::Tools),
+        ("diag", []) => Ok(Action::Diag),
         ("plan", [params]) => params
             .parse::<f64>()
             .ok()

@@ -234,6 +234,10 @@ async fn assist(UrlPath(method): UrlPath<String>, headers: &HeaderMap, site: Dat
         let (ram, vram) = tokio::task::spawn_blocking(crate::link::memory_totals).await.unwrap_or_default();
         return reply(StatusCode::OK, json!({ "ram_gib": ram, "vram_gib": vram }));
     }
+    if method == "Diag" {
+        let report = tokio::task::spawn_blocking(crate::tools::diagnose).await.unwrap_or_default();
+        return reply(StatusCode::OK, json!({ "message": report }));
+    }
     if !matches!(method.as_str(), "Chat" | "Translate" | "Search") {
         return fail(StatusCode::NOT_FOUND, "not_found", "no such method".into());
     }
@@ -341,10 +345,45 @@ fn guide() -> poem::web::Html<String> {
     poem::web::Html(with_engines(include_str!("guide.html")))
 }
 
+const MANIFEST: &str = r##"{"name":"open-gtr","short_name":"open-gtr","start_url":"/","display":"standalone","background_color":"#020815","theme_color":"#020815","icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/icon-512.png","sizes":"512x512","type":"image/png"}]}"##;
+
+/// Network first, so a new page shows at once; the last copy is used when offline.
+const SERVICE_WORKER: &str = "self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;e.respondWith(fetch(e.request).then(r=>{if(r.ok){const c=r.clone();caches.open('gtr').then(k=>k.put(e.request,c));}return r;}).catch(()=>caches.match(e.request).then(r=>r||Response.error())));});";
+
+#[handler]
+fn manifest() -> impl IntoResponse {
+    MANIFEST.with_content_type("application/manifest+json")
+}
+
+#[handler]
+fn service_worker() -> impl IntoResponse {
+    SERVICE_WORKER.with_content_type("text/javascript")
+}
+
+#[handler]
+fn icon_small() -> impl IntoResponse {
+    include_bytes!("../assets/icon-192.png").to_vec().with_content_type("image/png")
+}
+
+#[handler]
+fn icon_large() -> impl IntoResponse {
+    include_bytes!("../assets/icon-512.png").to_vec().with_content_type("image/png")
+}
+
+fn page_routes() -> Route {
+    Route::new()
+        .at("/", get(guide))
+        .at("/healthz", get(healthz))
+        .at("/manifest.webmanifest", get(manifest))
+        .at("/sw.js", get(service_worker))
+        .at("/icon-192.png", get(icon_small))
+        .at("/icon-512.png", get(icon_large))
+}
+
 /// The public download guide. No forms, no model, no API, so it needs no login.
 pub fn serve_page(port: u16) -> Result<(), String> {
     println!("guide page on http://127.0.0.1:{port}/  (Ctrl+C to stop)");
-    start(Route::new().at("/", get(guide)).at("/healthz", get(healthz)), port)
+    start(page_routes(), port)
 }
 
 pub fn serve(port: u16) -> Result<(), String> {

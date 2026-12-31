@@ -3,3 +3,7 @@ node_modules/
 dist/
 *.tgz
 npm/bin/gtr-*
+
+android/.gradle/
+android/build/
+android/app/build/

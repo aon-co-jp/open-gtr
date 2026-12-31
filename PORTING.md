@@ -9,3 +9,7 @@
 ## 2026-12-30 連携 / integration
 - 日本語: RFold(`fit`・`optimize`)、candle(任意 `gtr bench`)、`gtr plan`(open-cpu で測定→RFold で形式選択)、`gtr fix --search`(aruaru-search)を追加。aruaru-search を起動した状態と実物の Codex では未確認、Windows も未確認。再開: 「open-gtr の続き。PORTING.md の末尾を読んで」
 - English: added RFold (`fit`, `optimize`), optional candle (`gtr bench`), `gtr plan` (open-cpu measures, RFold chooses) and `gtr fix --search` (aruaru-search). Not tried with a running aruaru-search, the real Codex, or on Windows. Resume: "continue open-gtr, read the end of PORTING.md".
+
+## 2026-12-31 連携と配布 / tools and packages
+- 日本語: `gtr tools`・`gtr diag`(open-diag・x3mem・open-cuda を見つけて実行、aruaru-search の起動を確認)、PWA、Android/TV 用 apk、Windows/Linux/macOS のインストーラー(GitHub Actions)を追加。open-directx は呼び出せる機能がまだ無い。実機での確認は未実施。再開: 「open-gtr の続き。PORTING.md の末尾を読んで」
+- English: added `gtr tools` / `gtr diag` (finds and runs open-diag, x3mem, open-cuda; checks aruaru-search), a PWA, an Android/TV apk and Windows/Linux/macOS installers built by GitHub Actions. open-directx has nothing to call yet. Not tried on real devices. Resume: "continue open-gtr, read the end of PORTING.md".

@@ -37,6 +37,7 @@
 <label><input type="checkbox" id="ok" style="width:auto"> ダウンロードを許可 / allow download</label>
 <button id="run">実行 / Run</button>
 <button id="doc">道具を確認 / Check tools</button>
+<button id="diag">この PC を診断 / Diagnose this PC(open-cpu・open-diag・x3mem・open-cuda)</button>
 <h2>ローカルLLM / Local model upload</h2>
 <p>GGUF ファイルを登録します(Ollama が必要)。おすすめは <code>gtr models</code>。</p>
 <input id="mname" placeholder="モデル名 / name (例 my-model)"><input id="mfile" type="file" accept=".gguf">
@@ -107,6 +108,7 @@ async function cloudModels() {
 }
 cloudModels();
 $('doc').onclick = () => call('Doctor', {});
+$('diag').onclick = () => call('Diag', {});
 $('run').onclick = () => {
   const args = [$('cmd').value, $('a').value, $('b').value].filter(Boolean);
   if ($('model').value) args.push('--model', $('model').value);

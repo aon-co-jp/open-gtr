@@ -1,22 +1,34 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="theme-color" content="#020815">
 <title>open-gtr — チャットとダウンロード / Chat and download</title>
-<style>body{font-family:sans-serif;max-width:40rem;margin:auto;padding:1rem;line-height:1.7}code,pre{background:#8882;padding:.1em .3em}pre{overflow-x:auto;padding:.6em}</style></head><body>
+<style>body{font-family:sans-serif;max-width:40rem;margin:auto;padding:1rem;line-height:1.7}code,pre{background:#8882;padding:.1em .3em}pre{overflow-x:auto;padding:.6em}button,select{font-size:1rem;min-height:2.6rem;max-width:100%}canvas,video,iframe{max-width:100%}:focus-visible{outline:3px solid #0af;outline-offset:2px}@media(min-width:1600px){html{font-size:140%}}</style></head><body>
 <h1>open-gtr</h1>
+<script>
+function gtrSave(blob,name){if(window.GtrAndroid){const r=new FileReader();r.onload=()=>GtrAndroid.postMessage(JSON.stringify({name,data:r.result.split(',')[1]}));r.readAsDataURL(blob);return;}
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+</script>
 <!--BRAIN-->
 <p>オープンソースの AI モデルを、自分の PC で動かすアプリです(無料)。入力は、ローカルモデルを使う限り PC の外に出ません。<br>
 Run open source AI models on your own PC, free. With a local model your input stays on your PC.</p>
 <p><strong>基本は、ダウンロードして使ってください。</strong>下のチャットは、お試し用です。<br><strong>Please download the app and use it.</strong> The chat below is for a quick try.</p>
 <p><a href="https://github.com/aon-co-jp/open-gtr/releases/latest" style="display:inline-block;padding:.6em 1.2em;border-radius:8px;background:#0a7fd0;color:#fff">ダウンロード / Download</a></p>
+<h2>スマホ・タブレット・TV / Phones, tablets, TV</h2>
+<ul>
+<li>Android・Android TV: <a href="https://github.com/aon-co-jp/open-gtr/releases/latest">apk</a>(提供元不明のアプリの許可が必要)/ allow installing from unknown sources.</li>
+<li>iPhone・iPad: Safari の共有 →「ホーム画面に追加」/ Share → Add to Home Screen.</li>
+<li>スマホ・TV では、画面と CG が中心です。AI のチャットは、同じ端末で Ollama が動くときだけ使えます。/ AI chat needs Ollama on the same device.</li>
+</ul>
 <!--CHAT-->
 <!--VIDEO-->
 <h2>使い方 / How to use</h2>
 <ol>
 <li><a href="https://ollama.com/download">Ollama</a> を入れる / Install Ollama.</li>
-<li><a href="https://github.com/aon-co-jp/open-gtr/releases/latest">open-gtr をダウンロード / Download open-gtr</a> (Windows, Linux, macOS)</li>
+<li><a href="https://github.com/aon-co-jp/open-gtr/releases/latest">open-gtr をダウンロード / Download open-gtr</a> (Windows は setup.exe、macOS は dmg、Linux は deb。次の版から)</li>
 <li>モデルを入れる(数GB。小さい PC は 4b)/ Install a model (a few GB; use 4b on a small PC):
 <pre>gtr models install qwen3.5:4b .-download-ok</pre></li>
-<li>ダウンロードしたファイルを起動する(Windows はダブルクリック)。ブラウザが開きます。開かないときは <code>http://127.0.0.1:8199/</code>。<br>
+<li>インストーラーで入れた場合は「open-gtr」を開くだけです。単体ファイルの場合は、ダウンロードしたファイルを起動する(Windows はダブルクリック)。ブラウザが開きます。開かないときは <code>http://127.0.0.1:8199/</code>。<br>
 Start the downloaded file (double click on Windows). Your browser opens; if not, go to <code>http://127.0.0.1:8199/</code>.</li>
 </ol>
 <p>下の <code>gtr</code> は、ダウンロードしたファイルの名前を <code>gtr</code>(Windows は <code>gtr.exe</code>)に変えたものです。/ Rename the downloaded file to <code>gtr</code> (<code>gtr.exe</code> on Windows) first.</p>

@@ -8,6 +8,7 @@ mod link;
 mod llm;
 mod plan;
 mod plugins;
+mod tools;
 mod web;
 
 use std::process::{Command, ExitCode};
@@ -33,6 +34,8 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("plugin rfold  on      fit, optimize");
             println!("plugin candle {}", plugins::LIST_CANDLE);
         }
+        plan::Action::Tools => println!("{}", tools::list().join("\n")),
+        plan::Action::Diag => println!("{}", tools::diagnose()),
         plan::Action::Web { port } => web::serve(port)?,
         plan::Action::Start => {
             open_browser_soon("http://127.0.0.1:8199/");
