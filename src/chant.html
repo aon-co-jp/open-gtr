@@ -1,0 +1,37 @@
+<h2>ヒューマン ブレイン サイバネティクス / Human Brain Cybernetics</h2>
+<p><button type="button" data-v="m" aria-pressed="true">男性(祈祷師風)/ Male (mystic)</button> <button type="button" data-v="f" aria-pressed="false">女性(巫女さん風)/ Female (shrine maiden)</button></p>
+<p><button type="button" id="cplay">▶ 音声再生 / Play</button> <button type="button" id="cstop">■ STOP</button>
+<br><label>声の音量 / Voice volume <input type="range" id="cvol" min="0" max="100" value="70" style="vertical-align:middle"></label><br><label>BGM の音量 / Music volume <input type="range" id="cbgm" min="0" max="100" value="40" style="vertical-align:middle"></label> <span id="cst" role="status"></span></p>
+<p><small>STOP を押すまで繰り返します。声は合成音声です(HTS voice "NIT ATR503 M001"、© 名古屋工業大学・東京工業大学、CC BY 3.0 を加工。女性の声は高く加工したもの)。<br>Repeats until you press STOP. Synthetic voice made from the HTS voice "NIT ATR503 M001" (© Nagoya Institute of Technology and Tokyo Institute of Technology, CC BY 3.0), modified; the female voice is pitched up.</small></p>
+<style>[data-v][aria-pressed=true]{background:#0a7fd0;color:#fff}</style>
+<script>
+(()=>{
+const $=i=>document.getElementById(i),say=t=>$('cst').textContent=t,clips={};
+let ctx,master,speech,nodes=[],timer,who='m',turn=0;
+const level=id=>($(id).value/100)**1.6;
+function stop(){turn++;clearTimeout(timer);for(const n of nodes){try{n.stop();}catch{}}nodes=[];if(master){master.disconnect();speech.disconnect();master=speech=null;}say('');}
+function osc(type,freq,gain,to){const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=freq;g.gain.value=gain;o.connect(g).connect(to);o.start();nodes.push(o);return{o,g};}
+/* The background music is made here: a low drone, a slow wobble and random bells with echo. */
+function music(){const echo=ctx.createDelay(1),back=ctx.createGain(),low=ctx.createBiquadFilter();echo.delayTime.value=.47;back.gain.value=.5;echo.connect(back).connect(echo);echo.connect(master);
+ low.type='lowpass';low.frequency.value=500;low.Q.value=8;low.connect(master);
+ for(const f of[73.4,73.9,110,146.8])osc('sawtooth',f,.035,low);
+ const wob=ctx.createOscillator(),depth=ctx.createGain();wob.frequency.value=.11;depth.gain.value=260;wob.connect(depth).connect(low.frequency);wob.start();nodes.push(wob);
+ const scale=[293.7,311.1,370,392,440,466.2,554.4,587.3];
+ (function bell(){const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.frequency.value=scale[Math.random()*scale.length|0];g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+2.2);
+  o.connect(g);g.connect(master);g.connect(echo);o.start(t);o.stop(t+2.3);timer=setTimeout(bell,700+Math.random()*1800);})();}
+async function play(){stop();const mine=turn,voice=who;
+ ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();say('読み込み中 / Loading…');
+ try{if(!clips[voice]){const r=await fetch('/chant-'+voice+'.mp3');if(!r.ok)throw r.status;clips[voice]=await ctx.decodeAudioData(await r.arrayBuffer());}}
+ catch(x){say('再生できません / Cannot play: '+x);return;}
+ if(mine!==turn)return;
+ master=ctx.createGain();master.gain.value=level('cbgm');master.connect(ctx.destination);music();
+ speech=ctx.createGain();speech.gain.value=level('cvol');speech.connect(ctx.destination);
+ /* the echo of the voice */
+ const delay=ctx.createDelay(1),again=ctx.createGain();delay.delayTime.value=.28;again.gain.value=.48;delay.connect(again).connect(delay);delay.connect(speech);
+ const s=ctx.createBufferSource();s.buffer=clips[voice];s.loop=true;s.connect(speech);s.connect(delay);s.start(ctx.currentTime+.6);nodes.push(s);say('再生中 / Playing');}
+$('cplay').onclick=play;$('cstop').onclick=stop;
+$('cvol').oninput=()=>{if(speech)speech.gain.value=level('cvol');};
+$('cbgm').oninput=()=>{if(master)master.gain.value=level('cbgm');};
+for(const b of document.querySelectorAll('[data-v]'))b.onclick=()=>{who=b.dataset.v;for(const o of document.querySelectorAll('[data-v]'))o.setAttribute('aria-pressed',o===b);if(master)play();};
+})();
+</script>

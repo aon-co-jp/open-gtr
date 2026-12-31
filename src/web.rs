@@ -397,7 +397,7 @@ pub fn serve_llm(port: u16) -> Result<(), String> {
 
 /// Both pages show the same comparison of the local engines.
 fn with_engines(page: &str) -> String {
-    page.replace("<!--ENGINES-->", include_str!("engines.html")).replace("<!--BRAIN-->", include_str!("brain.html")).replace("<!--CHAT-->", include_str!("chat.html")).replace("<!--VIDEO-->", include_str!("video.html"))
+    page.replace("<!--ENGINES-->", include_str!("engines.html")).replace("<!--BRAIN-->", include_str!("brain.html")).replace("<!--CHANT-->", include_str!("chant.html")).replace("<!--CHAT-->", include_str!("chat.html")).replace("<!--VIDEO-->", include_str!("video.html"))
 }
 
 /// Opt in only, because it replaces a program on this PC. Uses mistral.rs's own updater.
@@ -442,10 +442,23 @@ fn icon_large() -> impl IntoResponse {
     include_bytes!("../assets/icon-512.png").to_vec().with_content_type("image/png")
 }
 
+macro_rules! chant {
+    ($name:ident, $file:literal) => {
+        #[handler]
+        fn $name() -> Response {
+            include_bytes!($file).to_vec().with_content_type("audio/mpeg").into_response()
+        }
+    };
+}
+chant!(chant_male, "../assets/voice-m.mp3");
+chant!(chant_female, "../assets/voice-f.mp3");
+
 fn page_routes() -> Route {
     Route::new()
         .at("/", get(guide))
         .at("/healthz", get(healthz))
+        .at("/chant-m.mp3", get(chant_male))
+        .at("/chant-f.mp3", get(chant_female))
         .at("/manifest.webmanifest", get(manifest))
         .at("/sw.js", get(service_worker))
         .at("/icon-192.png", get(icon_small))
@@ -469,6 +482,8 @@ pub fn serve(port: u16) -> Result<(), String> {
     let app = Route::new()
         .at("/", get(index))
         .at("/create", get(guide))
+        .at("/chant-m.mp3", get(chant_male))
+        .at("/chant-f.mp3", get(chant_female))
         .at("/open_gtr.Gtr/RequestCode", post(request_code))
         .at("/open_gtr.Gtr/VerifyCode", post(verify_code))
         .at("/open_gtr.Gtr/Doctor", post(doctor))
