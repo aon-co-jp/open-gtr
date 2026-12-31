@@ -20,6 +20,8 @@ pub struct Auth {
     allowed: Vec<String>,
     codes: Mutex<HashMap<String, Code>>,
     sessions: Mutex<HashMap<String, Instant>>,
+    /// Cookie name, so that the administrator session does not replace the user one.
+    cookie: &'static str,
 }
 
 fn normal(email: &str) -> String {
@@ -36,7 +38,17 @@ impl Auth {
     /// `list` is comma separated. An empty list means no login (local use only).
     pub fn new(list: &str) -> Self {
         let allowed = list.split(',').map(normal).filter(|e| e.contains('@')).collect();
-        Auth { allowed, ..Default::default() }
+        Auth { allowed, cookie: "gtr", ..Default::default() }
+    }
+
+    /// The administrator login. Always required, also on this PC.
+    pub fn admin(list: &str) -> Self {
+        let list = if list.trim().is_empty() { "norukia.jp@gmail.com" } else { list };
+        Auth { cookie: "gtr_admin", ..Auth::new(list) }
+    }
+
+    pub fn cookie_name(&self) -> &'static str {
+        self.cookie
     }
 
     pub fn required(&self) -> bool {
@@ -84,7 +96,7 @@ impl Auth {
         let Ok(sessions) = self.sessions.lock() else { return false };
         cookie_header
             .split(';')
-            .filter_map(|c| c.trim().strip_prefix("gtr="))
+            .filter_map(|c| c.trim().strip_prefix(self.cookie)?.strip_prefix('='))
             .any(|t| sessions.get(t).is_some_and(|made| made.elapsed() < SESSION_LIFE))
     }
 }
@@ -121,6 +133,16 @@ mod tests {
         assert!(auth.verify(&to, &code).is_none());
         assert!(auth.logged_in(&format!("a=1; gtr={token}")));
         assert!(!auth.logged_in("gtr=nope"));
+    }
+
+    #[test]
+    fn admin_login_is_separate() {
+        let admin = Auth::admin("");
+        let (to, code) = admin.request("norukia.jp@gmail.com").unwrap().unwrap();
+        let token = admin.verify(&to, &code).unwrap();
+        assert!(admin.logged_in(&format!("gtr=x; gtr_admin={token}")));
+        assert!(!admin.logged_in(&format!("gtr={token}")));
+        assert!(!Auth::new("a@b.c").logged_in(&format!("gtr_admin={token}")));
     }
 
     #[test]

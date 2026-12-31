@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>OpenGTR 管理者</title>
+<style>body{font-family:system-ui;max-width:40rem;margin:1rem auto;padding:0 1rem}input,button,textarea,select{font-size:1rem;padding:.5rem;margin:.25rem 0;width:100%;box-sizing:border-box}input[type=checkbox]{width:auto}audio{width:100%}</style>
+<!--LOGO-->
+<h1>管理者モード</h1>
+<section id="login">
+<input id="email" type="email" autocomplete="email" placeholder="管理者のメールアドレス">
+<button id="send">センド(ワンタイムパスワードを送る)</button>
+<input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6桁の数字">
+<button id="enter">ログイン</button>
+</section>
+<section id="panel" hidden>
+<h2>声の登録(音声ファイル 7本まで)</h2>
+<p>声と音声ファイルは、削除するまでこのサーバーに保存されます。</p>
+<input id="name" maxlength="60" placeholder="声の名前">
+<input id="files" type="file" accept="audio/*" multiple>
+<label><input id="consent" type="checkbox"> 自分の声、または本人の許可を得た声です</label>
+<button id="create">アップロードして登録</button>
+<h2>読み上げる言葉</h2>
+<select id="voice"></select>
+<textarea id="text" rows="2" maxlength="500" placeholder="読み上げてほしい言葉"></textarea>
+<button id="add">言葉を登録</button>
+<div id="phrases"></div>
+<audio id="player" controls hidden></audio>
+<button id="remove">選んだ声を削除</button>
+</section>
+<p id="msg" role="status"></p>
+<script>
+const $=id=>document.getElementById(id);let voices=[];
+const say=t=>$('msg').textContent=t;
+async function call(method,body,headers){
+ const raw=body instanceof Blob;
+ const r=await fetch('open_gtr.Gtr/'+method,{method:'POST',headers:{'content-type':raw?'application/octet-stream':'application/json',...headers},body:raw?body:JSON.stringify(body||{})});
+ const j=await r.json().catch(()=>({message:'通信に失敗しました'}));
+ if(!r.ok)throw new Error(j.message);return j;
+}
+const run=f=>async()=>{try{say('');await f()}catch(e){say(e.message)}};
+async function load(){
+ const j=await call('AdminVoices');voices=j.voices;$('login').hidden=true;$('panel').hidden=false;
+ const keep=$('voice').value;$('voice').replaceChildren(...voices.map(v=>new Option(v.name+'('+v.files+'本)',v.id)));
+ if(voices.some(v=>v.id===keep))$('voice').value=keep;show();
+}
+function show(){
+ const v=voices.find(v=>v.id===$('voice').value);
+ $('phrases').replaceChildren(...(v?v.phrases:[]).map((p,i)=>{const b=document.createElement('button');b.textContent='▶ '+p;b.onclick=run(async()=>{say('合成中…');const j=await call('AdminSpeak',{voice_id:v.id,index:i});$('player').src='data:audio/wav;base64,'+j.wav;$('player').hidden=false;say('');$('player').play()});return b}));
+}
+$('voice').onchange=show;
+$('send').onclick=run(async()=>say((await call('AdminRequestCode',{email:$('email').value})).message));
+$('enter').onclick=run(async()=>{await call('AdminVerifyCode',{email:$('email').value,code:$('code').value});await load()});
+$('create').onclick=run(async()=>{
+ const f=[...$('files').files];
+ if(!f.length||f.length>7)throw new Error('音声ファイルを1〜7本選んでください');
+ if(!$('consent').checked)throw new Error('声の許可にチェックしてください');
+ const {id}=await call('AdminCreateVoice',{name:$('name').value,consent:true});
+ say('アップロード中…');
+ await Promise.all(f.map((x,i)=>call('AdminUploadSample',x,{'x-voice-id':id,'x-index':String(i+1),'x-ext':x.name.split('.').pop()})));
+ await load();$('voice').value=id;show();say('登録しました');
+});
+$('add').onclick=run(async()=>{await call('AdminAddPhrase',{voice_id:$('voice').value,text:$('text').value});$('text').value='';await load();say('登録しました')});
+$('remove').onclick=run(async()=>{if($('voice').value&&confirm('この声と音声ファイルを削除しますか?')){await call('AdminDeleteVoice',{voice_id:$('voice').value});await load();say('削除しました')}});
+load().catch(()=>{});
+</script>

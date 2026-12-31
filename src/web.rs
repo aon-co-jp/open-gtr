@@ -20,6 +20,8 @@ struct Site {
     port: u16,
     public_hosts: Vec<String>,
     auth: Auth,
+    admin: Auth,
+    voices: crate::voice::Store,
 }
 
 fn value<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
@@ -257,13 +259,11 @@ struct LoginRequest {
     code: String,
 }
 
-/// Sends a one time password. The answer is the same for unknown addresses.
-#[handler]
-async fn request_code(headers: &HeaderMap, site: Data<&Arc<Site>>, Json(r): Json<LoginRequest>) -> Response {
-    if !host_ok(headers, &site) || value(headers, "content-type") != "application/json" {
+fn send_code(headers: &HeaderMap, site: &Site, auth: &Auth, r: &LoginRequest) -> Response {
+    if !host_ok(headers, site) || value(headers, "content-type") != "application/json" {
         return fail(StatusCode::FORBIDDEN, "permission_denied", "bad request".into());
     }
-    match site.auth.request(&r.email) {
+    match auth.request(&r.email) {
         Ok(Some((to, code))) => {
             // Sent in the background so the answer time does not tell which addresses exist.
             tokio::task::spawn_blocking(move || {
@@ -278,17 +278,131 @@ async fn request_code(headers: &HeaderMap, site: Data<&Arc<Site>>, Json(r): Json
     reply(StatusCode::OK, json!({ "message": "登録済みのアドレスなら送信しました。 / Sent, if the address is registered." }))
 }
 
-#[handler]
-async fn verify_code(headers: &HeaderMap, site: Data<&Arc<Site>>, Json(r): Json<LoginRequest>) -> Response {
-    if !host_ok(headers, &site) || value(headers, "content-type") != "application/json" {
+fn open_session(headers: &HeaderMap, site: &Site, auth: &Auth, r: &LoginRequest) -> Response {
+    if !host_ok(headers, site) || value(headers, "content-type") != "application/json" {
         return fail(StatusCode::FORBIDDEN, "permission_denied", "bad request".into());
     }
-    let Some(token) = site.auth.verify(&r.email, &r.code) else {
+    let Some(token) = auth.verify(&r.email, &r.code) else {
         return fail(StatusCode::UNAUTHORIZED, "unauthenticated", "コードが違うか期限切れです。 / Wrong or expired code.".into());
     };
     let secure = if site.public_hosts.is_empty() { "" } else { "; Secure" };
-    let cookie = format!("gtr={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200{secure}");
+    let cookie = format!("{}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200{secure}", auth.cookie_name());
     reply(StatusCode::OK, json!({ "message": "ログインしました。 / Logged in." })).with_header("set-cookie", cookie).into_response()
+}
+
+/// Sends a one time password. The answer is the same for unknown addresses.
+#[handler]
+async fn request_code(headers: &HeaderMap, site: Data<&Arc<Site>>, Json(r): Json<LoginRequest>) -> Response {
+    send_code(headers, &site, &site.auth, &r)
+}
+
+#[handler]
+async fn verify_code(headers: &HeaderMap, site: Data<&Arc<Site>>, Json(r): Json<LoginRequest>) -> Response {
+    open_session(headers, &site, &site.auth, &r)
+}
+
+/// Right host, right content type and an administrator session.
+fn admin_guard(headers: &HeaderMap, site: &Site, content_type: &str) -> Result<(), Response> {
+    if !host_ok(headers, site) || value(headers, "content-type") != content_type {
+        return Err(fail(StatusCode::FORBIDDEN, "permission_denied", "bad request".into()));
+    }
+    if !site.admin.logged_in(value(headers, "cookie")) {
+        return Err(fail(StatusCode::UNAUTHORIZED, "unauthenticated", "ログインしてください".into()));
+    }
+    Ok(())
+}
+
+#[handler]
+async fn admin_request_code(headers: &HeaderMap, site: Data<&Arc<Site>>, Json(r): Json<LoginRequest>) -> Response {
+    send_code(headers, &site, &site.admin, &r)
+}
+
+#[handler]
+async fn admin_verify_code(headers: &HeaderMap, site: Data<&Arc<Site>>, Json(r): Json<LoginRequest>) -> Response {
+    open_session(headers, &site, &site.admin, &r)
+}
+
+#[derive(serde::Deserialize, Default)]
+#[serde(default)]
+struct VoiceRequest {
+    voice_id: String,
+    name: String,
+    consent: bool,
+    text: String,
+    index: usize,
+}
+
+#[handler]
+async fn admin_voice(method: Data<&&'static str>, headers: &HeaderMap, site: Data<&Arc<Site>>, Json(r): Json<VoiceRequest>) -> Response {
+    if let Err(response) = admin_guard(headers, &site, "application/json") {
+        return response;
+    }
+    let (site, method) = (Arc::clone(*site), *method.0);
+    let done = tokio::task::spawn_blocking(move || {
+        let v = &site.voices;
+        Ok::<_, String>(match method {
+            "AdminVoices" => json!({ "voices": v.list() }),
+            "AdminCreateVoice" => json!({ "id": v.create(&r.name, r.consent)? }),
+            "AdminAddPhrase" => v.add_phrase(&r.voice_id, &r.text).map(|()| json!({}))?,
+            "AdminDeleteVoice" => v.delete(&r.voice_id).map(|()| json!({}))?,
+            "AdminSpeak" => {
+                use base64::Engine;
+                let program = std::env::var("GTR_VOICE_CMD").unwrap_or_default();
+                json!({ "wav": base64::engine::general_purpose::STANDARD.encode(v.speak(&r.voice_id, r.index, &program)?) })
+            }
+            _ => return Err("no such method".into()),
+        })
+    })
+    .await;
+    match done {
+        Ok(Ok(body)) => reply(StatusCode::OK, body),
+        Ok(Err(e)) => fail(StatusCode::BAD_REQUEST, "invalid_argument", e),
+        Err(e) => fail(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
+    }
+}
+
+#[handler]
+async fn admin_upload(headers: &HeaderMap, site: Data<&Arc<Site>>, body: poem::Body) -> Response {
+    if let Err(response) = admin_guard(headers, &site, "application/octet-stream") {
+        return response;
+    }
+    let bad = |m: String| fail(StatusCode::BAD_REQUEST, "invalid_argument", m);
+    let id = value(headers, "x-voice-id").to_string();
+    let ext = value(headers, "x-ext").to_string();
+    let number = value(headers, "x-index").parse().unwrap_or(0);
+    let Ok(data) = body.into_bytes_limit(crate::voice::SAMPLE_LIMIT).await else {
+        return bad("音声ファイルは20MBまでです".into());
+    };
+    match site.voices.add_sample(&id, number, &ext, &data) {
+        Ok(()) => reply(StatusCode::OK, json!({})),
+        Err(e) => bad(e),
+    }
+}
+
+#[handler]
+fn admin_page() -> Html<String> {
+    Html(include_str!("admin.html").replace("<!--LOGO-->", include_str!("logo.html")))
+}
+
+/// The administrator page and its calls, for both the local UI and the public guide page.
+fn admin_routes(app: Route) -> Route {
+    let mut app = app
+        .at("/admin", get(admin_page))
+        .at("/open_gtr.Gtr/AdminRequestCode", post(admin_request_code))
+        .at("/open_gtr.Gtr/AdminVerifyCode", post(admin_verify_code))
+        .at("/open_gtr.Gtr/AdminUploadSample", post(admin_upload));
+    for name in ["AdminVoices", "AdminCreateVoice", "AdminAddPhrase", "AdminDeleteVoice", "AdminSpeak"] {
+        app = app.at(format!("/open_gtr.Gtr/{name}"), post(admin_voice.data(name)));
+    }
+    app
+}
+
+fn site(port: u16) -> Arc<Site> {
+    let env = |name| std::env::var(name).unwrap_or_default();
+    let public_hosts = env("GTR_PUBLIC_HOSTS").split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect();
+    let voices = env("GTR_VOICE_DIR");
+    let voices = crate::voice::Store(if voices.is_empty() { "voices".into() } else { voices.into() });
+    Arc::new(Site { port, public_hosts, auth: Auth::new(&env("GTR_LOGIN_EMAILS")), admin: Auth::admin(&env("GTR_ADMIN_EMAILS")), voices })
 }
 
 const UPLOAD_LIMIT: u64 = 40 << 30;
@@ -398,7 +512,7 @@ pub fn serve_llm(port: u16) -> Result<(), String> {
 
 /// Both pages show the same comparison of the local engines.
 fn with_engines(page: &str) -> String {
-    page.replace("<!--ENGINES-->", include_str!("engines.html")).replace("<!--BRAIN-->", include_str!("brain.html")).replace("<!--CHANT-->", include_str!("chant.html")).replace("<!--MUSIC-->", include_str!("music.html")).replace("<!--CHAT-->", include_str!("chat.html")).replace("<!--REFS-->", include_str!("refs.html")).replace("<!--SEMI-->", include_str!("semi.html")).replace("<!--ATTACH-->", include_str!("attach.html")).replace("<!--VIDEO-->", include_str!("video.html"))
+    page.replace("<!--LOGO-->", include_str!("logo.html")).replace("<!--ENGINES-->", include_str!("engines.html")).replace("<!--BRAIN-->", include_str!("brain.html")).replace("<!--CHANT-->", include_str!("chant.html")).replace("<!--MUSIC-->", include_str!("music.html")).replace("<!--CHAT-->", include_str!("chat.html")).replace("<!--REFS-->", include_str!("refs.html")).replace("<!--SEMI-->", include_str!("semi.html")).replace("<!--ATTACH-->", include_str!("attach.html")).replace("<!--VIDEO-->", include_str!("video.html"))
 }
 
 /// Opt in only, because it replaces a program on this PC. Uses mistral.rs's own updater.
@@ -486,17 +600,14 @@ fn page_routes() -> Route {
 /// The public download guide. No forms, no model, no API, so it needs no login.
 pub fn serve_page(port: u16) -> Result<(), String> {
     println!("guide page on http://127.0.0.1:{port}/  (Ctrl+C to stop)");
-    start(page_routes(), port)
+    start(admin_routes(page_routes()).data(site(port)), port)
 }
 
 pub fn serve(port: u16) -> Result<(), String> {
-    let env = |name| std::env::var(name).unwrap_or_default();
-    let public_hosts: Vec<String> = env("GTR_PUBLIC_HOSTS").split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect();
-    let auth = Auth::new(&env("GTR_LOGIN_EMAILS"));
-    if !public_hosts.is_empty() && !auth.required() {
+    let site = site(port);
+    if !site.public_hosts.is_empty() && !site.auth.required() {
         return Err("set GTR_LOGIN_EMAILS before opening the page to other hosts".into());
     }
-    let site = Arc::new(Site { port, public_hosts, auth });
     let app = Route::new()
         .at("/", get(index))
         .at("/create", get(guide))
@@ -510,8 +621,8 @@ pub fn serve(port: u16) -> Result<(), String> {
         .at("/open_gtr.Gtr/Run", post(run))
         .at("/open_gtr.Gtr/Upload", post(upload))
         .at("/open_gtr.Gtr/Convert", post(convert))
-        .at("/open_gtr.Gtr/:method", post(assist))
-        .data(site);
+        .at("/open_gtr.Gtr/:method", post(assist));
+    let app = admin_routes(app).data(site);
     update_engine();
     println!("open http://127.0.0.1:{port}/  (Ctrl+C to stop)");
     start(app, port)

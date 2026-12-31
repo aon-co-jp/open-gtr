@@ -10,6 +10,7 @@ mod llm;
 mod plan;
 mod plugins;
 mod tools;
+mod voice;
 mod web;
 
 use std::process::{Command, ExitCode};

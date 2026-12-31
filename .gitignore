@@ -7,3 +7,4 @@ npm/bin/gtr-*
 android/.gradle/
 android/build/
 android/app/build/
+/voices/

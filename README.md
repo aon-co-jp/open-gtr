@@ -113,3 +113,9 @@ Pick VRAM and system RAM in the page (`gtr web` can detect them). Rough estimate
 | 画像生成 AI / Image AI (mold: SD 1.5, SDXL, FLUX) | 16GB+ | 6GB+(8〜12GB 推奨 / advised) |
 | 動画生成 AI / Video AI (mold: LTX-Video) | 32GB+ | 12GB+(24GB 推奨 / advised) |
 - 公開の住所は https://open-gtr.com (DNS の A レコードを VPS に向けてから `deploy-gtr.bat` を実行する。証明書は certbot で取る)。まだ公開していない。
+
+## 管理者モードと声の登録
+- ロゴ「OpenGTR」の O、続けて G をクリックすると `admin` が開く。管理者のメールに6桁のコードが届く。
+- 音声は1つの声につき7本まで(1本20MB)。本人または許可を得た声だけ登録する。
+- サーバーの設定: `GTR_SMTP_URL`・`GTR_MAIL_FROM`(メール送信)、`GTR_ADMIN_EMAILS`、`GTR_PUBLIC_HOSTS`、`GTR_VOICE_DIR`。
+- 声の合成は `GTR_VOICE_CMD` のプログラム(引数: 声のフォルダー、文章ファイル、出力 WAV)が行う。エンジンは同梱していない。
