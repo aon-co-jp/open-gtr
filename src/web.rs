@@ -425,7 +425,7 @@ async fn assist(UrlPath(method): UrlPath<String>, headers: &HeaderMap, site: Dat
         let report = tokio::task::spawn_blocking(crate::tools::diagnose).await.unwrap_or_default();
         return reply(StatusCode::OK, json!({ "message": report }));
     }
-    if !matches!(method.as_str(), "Chat" | "Translate" | "Search") {
+    if !matches!(method.as_str(), "Chat" | "Translate" | "Search" | "Research") {
         return fail(StatusCode::NOT_FOUND, "not_found", "no such method".into());
     }
     answer(method, request).await

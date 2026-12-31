@@ -9,6 +9,7 @@ mod link;
 mod llm;
 mod plan;
 mod plugins;
+mod research;
 mod tools;
 mod voice;
 mod web;
@@ -46,6 +47,7 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         plan::Action::Page { port } => web::serve_page(port)?,
         plan::Action::Api { port } => web::serve_llm(port)?,
+        plan::Action::Research { stack, question } => print!("{}", research::run(&stack, &question)?),
         plan::Action::Models { args } => llm::command(&args)?,
         plan::Action::Fit { params_b, vram, ram, quant } => print!("{}", plugins::fit(params_b, vram, ram, &quant)?),
         plan::Action::Optimize { path } => println!("{}", plugins::optimize(&path)?),
