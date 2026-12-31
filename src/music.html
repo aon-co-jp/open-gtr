@@ -1,4 +1,18 @@
 <div id="mz">
+<h2>祝詞ミックス / Norito mix</h2>
+<p><button type="button" id="xstart">▶ 2本同時に再生 / Play both</button> <button type="button" id="xstop">■ 全部停止 / Stop all</button></p>
+<p><button type="button" data-chant="m">サイババ(男性の声)/ Male voice</button> <button type="button" data-chant="f">サイババ(女性の声)/ Female voice</button> <button type="button" id="xvoff">■ 声を停止 / Stop voice</button></p>
+<p><input id="xmore" type="url" aria-label="YouTube URL" placeholder="さらに同時に再生する URL / add another video" style="width:60%"> <button type="button" id="xadd">追加して再生 / Add</button></p>
+<div id="xextra"></div>
+<div id="xbox" hidden>
+<p>初音ミク 祝詞(6本を順にくり返し)/ Miku norito, 6 videos in order <span id="xst" role="status"></span></p>
+<div class="xv"><div id="xmiku"></div></div>
+<p><label>音量 / Volume <input type="range" id="xv1" min="0" max="100" value="60" style="vertical-align:middle"></label></p>
+<p>Karsh Kale - Distance(くり返し / loop)</p>
+<div class="xv"><div id="xkarsh"></div></div>
+<p><label>音量 / Volume <input type="range" id="xv2" min="0" max="100" value="40" style="vertical-align:middle"></label></p>
+<p><small>片方が始まらないときは、その動画の中の再生ボタンを押してください。広告が出ることがあります。<br>If one does not start, press play inside that video. Ads may appear.</small></p>
+</div>
 <p><button type="button" id="mbgm" aria-expanded="false">🎵 BGM(YouTube)</button></p>
 <div id="mbox" hidden>
 <p>言葉 / Language: <label><input type="radio" name="mlang" value="ja" checked> 日本語</label> <label><input type="radio" name="mlang" value="en"> English</label></p>
@@ -12,7 +26,7 @@
 <label>音量 / Volume <input id="mvol" type="range" min="0" max="100" value="50" style="vertical-align:middle"></label></p>
 <p><button type="button" id="mgo">YouTube 本編に移動 / Open on YouTube</button> <a href="https://github.com/aon-co-jp/open-gtr/releases/latest">⬇ DL</a> <span id="mst" role="status"></span></p>
 </div></div>
-<style>#mz .float{position:fixed;right:8px;bottom:8px;width:280px;height:200px;min-height:200px;z-index:10;box-shadow:0 4px 16px #0008}#mz #mframe iframe{width:100%;height:100%;border:0}</style>
+<style>#mz .xv,#mz #xextra>div{aspect-ratio:16/9;min-height:200px;margin:0 0 8px;background:#000;border-radius:12px;overflow:hidden}#mz .xv iframe,#mz #xextra iframe{width:100%;height:100%;border:0}#mz .xv{aspect-ratio:16/9;min-height:200px;background:#000}#mz .xv iframe{width:100%;height:100%;border:0}#mz .float{position:fixed;right:8px;bottom:8px;width:280px;height:200px;min-height:200px;z-index:10;box-shadow:0 4px 16px #0008}#mz #mframe iframe{width:100%;height:100%;border:0}</style>
 <script>
 (()=>{
 const $=i=>document.getElementById(i),say=t=>$('mst').textContent=t;
@@ -26,20 +40,20 @@ let key=stored();
 function labels(){$('mcats').replaceChildren(...CATS.map(c=>{const b=document.createElement('button');b.type='button';b.textContent=lang()==='en'?(EN[c[0]]||c[0]):c[0];b.onclick=()=>search(lang()==='en'?c[2]:c[1]);return b;}),
  (()=>{const b=document.createElement('button');b.type='button';b.textContent=lang()==='en'?'Other':'その他';b.onclick=()=>$('mq').focus();return b;})());}
 /* The YouTube player is loaded only after the first use. */
-function load(){return ready||(ready=new Promise((ok,ng)=>{window.onYouTubeIframeAPIReady=()=>{player=new YT.Player('mplayer',{host:'https://www.youtube-nocookie.com',playerVars:{playsinline:1,rel:0},events:{onReady:()=>{player.setVolume(+$('mvol').value);ok();},onError:()=>{say('この動画はここで再生できません。次へ / Cannot play here; skipping');player.nextVideo();}}});};
- const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ready=null;ng(new Error('YouTube'));};document.head.append(s);}));}
-const quiet=()=>{const s=$('cstop');if(s)s.click();};
+let apiReady;
+function api(){return apiReady||(apiReady=new Promise((ok,ng)=>{window.onYouTubeIframeAPIReady=ok;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{apiReady=null;ng(new Error('YouTube'));};document.head.append(s);}));}
+function load(){return ready||(ready=api().then(()=>new Promise(ok=>{const p=new YT.Player('mplayer',{host:'https://www.youtube-nocookie.com',playerVars:{playsinline:1,rel:0},events:{onReady:()=>ok(p),onError:()=>{say('この動画はここで再生できません。次へ / Cannot play here; skipping');p.nextVideo();}}});})).then(p=>{player=p;p.setVolume(+$('mvol').value);}).catch(x=>{ready=null;throw x;}));}
 async function search(q){query=q;$('mq').value=q;
  if(!key){say('APIキーが無いので、YouTube の検索ページを開きます / No key: opening the search on YouTube');window.open(searchUrl(q),'_blank','noopener');return;}
  say('検索中 / Searching…');
  try{const r=await fetch('https://www.googleapis.com/youtube/v3/search?part=id&type=video&videoEmbeddable=true&maxResults=25&relevanceLanguage='+lang()+'&q='+encodeURIComponent(q)+'&key='+encodeURIComponent(key));
   if(!r.ok)throw r.status;const ids=(await r.json()).items.map(x=>x.id.videoId).filter(Boolean);if(!ids.length){say('見つかりません / Nothing found');return;}
-  await load();quiet();player.loadPlaylist(ids);say('再生中 / Playing: '+q);
+  await load();player.loadPlaylist(ids);say('再生中 / Playing: '+q);
  }catch(x){say('検索できません。APIキーを確認してください / Search failed: '+(x.message||x));}}
 async function fromUrl(){let id='',list='';try{const u=new URL($('murl').value.trim()),host=u.hostname.replace(/^(www|m|music)\./,'');
   if(host==='youtu.be')id=u.pathname.slice(1);else if(host==='youtube.com'){id=u.searchParams.get('v')||(u.pathname.match(/^\/(shorts|live|embed)\/([\w-]+)/)||[])[2]||'';list=u.searchParams.get('list')||'';}}catch(e){}
  if(!/^[\w-]{11}$/.test(id)&&!/^[\w-]+$/.test(list)){say('YouTube の URL を貼ってください / Paste a YouTube URL');return;}
- try{await load();quiet();if(list)player.loadPlaylist({list,listType:'playlist'});else player.loadVideoById(id);say('再生中 / Playing');}catch(x){say('YouTube につながりません / Cannot reach YouTube');}}
+ try{await load();if(list)player.loadPlaylist({list,listType:'playlist'});else player.loadVideoById(id);say('再生中 / Playing');}catch(x){say('YouTube につながりません / Cannot reach YouTube');}}
 $('mbgm').onclick=()=>{$('mbox').hidden=!$('mbox').hidden;$('mbgm').setAttribute('aria-expanded',!$('mbox').hidden);if($('mbox').hidden&&player)player.pauseVideo();};
 for(const r of document.querySelectorAll('[name=mlang]'))r.onchange=labels;labels();
 $('msearch').onclick=()=>{const q=$('mq').value.trim();if(q)search(q);else say('言葉を入れてください / Type something');};
@@ -47,7 +61,7 @@ $('mq').onkeydown=e=>{if(e.key==='Enter')$('msearch').click();};
 $('mopenurl').onclick=fromUrl;
 $('msave').onclick=()=>{const v=$('mkey').value.trim();if(!v)return;key=v;stored(v);$('mkey').value='';say('保存しました / Saved');};
 $('mforget').onclick=()=>{key='';stored('');say('消しました / Removed');};
-$('mplay').onclick=()=>{if(!player||!player.getPlayerState){say('先に曲を選んでください / Choose something first');return;}if(player.getPlayerState()===1)player.pauseVideo();else{quiet();player.playVideo();}};
+$('mplay').onclick=()=>{if(!player||!player.getPlayerState){say('先に曲を選んでください / Choose something first');return;}if(player.getPlayerState()===1)player.pauseVideo();else{player.playVideo();}};
 $('mprev').onclick=()=>player&&player.previousVideo&&player.previousVideo();$('mnext').onclick=()=>player&&player.nextVideo&&player.nextVideo();
 $('mvol').oninput=()=>player&&player.setVolume&&player.setVolume(+$('mvol').value);
 $('mgo').onclick=()=>{let url=query?searchUrl(query):'https://www.youtube.com/';if(player&&player.getVideoUrl){const v=player.getVideoData();if(v&&v.video_id)url=player.getVideoUrl();player.pauseVideo();}window.open(url,'_blank','noopener');};
@@ -55,5 +69,34 @@ $('mgo').onclick=()=>{let url=query?searchUrl(query):'https://www.youtube.com/';
 const spot=document.createElement('div');$('mframe').before(spot);
 addEventListener('scroll',()=>{const f=$('mframe'),playing=player&&player.getPlayerState&&player.getPlayerState()===1,off=spot.getBoundingClientRect().top<-100||spot.getBoundingClientRect().top>innerHeight;
  const float=!$('mbox').hidden&&playing&&off;if(float!==f.classList.contains('float')){spot.style.height=float?f.offsetHeight+'px':'';f.classList.toggle('float',float);}},{passive:true});
+
+/* Norito mix: two videos at once. The six Miku videos run in this order and start over; nothing else is queued. */
+const MIKU=['ut8jZoXu8BQ','OvVf1O5dNZU','GdRpOOecRsU','SOesCWoKJzU','VcB0bcWg9OM','E-daGaYMIdw'],KARSH='bV2mUfkxBk4';
+let miku,karsh,made,at=0,bad=0,on=false;
+function make(el,id,vol,state,error){return new Promise(ok=>{const p=new YT.Player(el,{host:'https://www.youtube-nocookie.com',videoId:id,playerVars:{playsinline:1,rel:0},
+ events:{onReady:()=>{p.setVolume(+$(vol).value);ok(p);},onStateChange:e=>state(p,e.data),onError:()=>error(p)}});});}
+function next(){at=(at+1)%MIKU.length;if(on)miku.loadVideoById(MIKU[at]);}
+async function start(){$('xbox').hidden=false;on=true;at=0;bad=0;if(player&&player.pauseVideo)player.pauseVideo();$('xst').textContent='読み込み中 / Loading…';
+ try{await api();
+  if(!made)made=Promise.all([
+   make('xmiku',MIKU[0],'xv1',(p,d)=>{if(d===1)bad=0;if(d===0)next();},()=>{if(++bad<MIKU.length)next();else $('xst').textContent='再生できません / Cannot play';}).then(p=>miku=p),
+   make('xkarsh',KARSH,'xv2',(p,d)=>{if(d===0&&on){p.seekTo(0);p.playVideo();}},()=>{$('xst').textContent='Karsh Kale はここで再生できません / Karsh Kale cannot play here';}).then(p=>karsh=p)]);
+  await made;
+ }catch(x){made=null;$('xst').textContent='YouTube につながりません / Cannot reach YouTube';return;}
+ if(!on)return;$('xst').textContent='';miku.loadVideoById(MIKU[at]);karsh.seekTo(0);karsh.playVideo();}
+$('xstart').onclick=start;
+$('xstop').onclick=()=>{on=false;if(miku)miku.stopVideo();if(karsh)karsh.stopVideo();if(player&&player.pauseVideo)player.pauseVideo();for(const p of extra)p.stopVideo();$('xst').textContent='';};
+$('xvoff').onclick=()=>{const s=$('cstop');if(s)s.click();};
+/* More videos at once, each repeating until Stop all. */
+const extra=[];
+$('xadd').onclick=async()=>{let id='';try{const u=new URL($('xmore').value.trim()),h=u.hostname.replace(/^(www|m|music)\./,'');id=h==='youtu.be'?u.pathname.slice(1):h==='youtube.com'?u.searchParams.get('v')||'':'';}catch(e){}
+ if(!/^[\w-]{11}$/.test(id)){say('YouTube の URL を貼ってください / Paste a YouTube URL');return;}
+ if(extra.length>=4)return;
+ try{await api();}catch(e){return;}
+ const box=document.createElement('div'),el=document.createElement('div');box.append(el);$('xextra').append(box);
+ const p=new YT.Player(el,{host:'https://www.youtube-nocookie.com',videoId:id,playerVars:{playsinline:1,rel:0,autoplay:1},events:{onStateChange:e=>{if(e.data===0){e.target.seekTo(0);e.target.playVideo();}}}});extra.push(p);$('xmore').value='';};
+$('xv1').oninput=()=>miku&&miku.setVolume(+$('xv1').value);$('xv2').oninput=()=>karsh&&karsh.setVolume(+$('xv2').value);
+/* The voice plays on top of the videos, using the buttons below the brain. */
+for(const b of document.querySelectorAll('[data-chant]'))b.onclick=()=>{const v=document.querySelector('[data-v='+b.dataset.chant+']'),go=$('cplay');if(v&&go){v.click();go.click();}};
 })();
 </script>
