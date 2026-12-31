@@ -1,0 +1,118 @@
+[package]
+name = "aruaru-llm"
+version = "0.2.6"
+edition = "2021"
+
+[[bin]]
+name = "aruaru-llm"
+path = "src/main.rs"
+
+[dependencies]
+# 本家`poem`クレートへの直接依存を廃止し、RPoem(RPoem/crates/
+# open-runo-poem-compat)のPoem互換ファサードへ移行(2026-07-31、
+# ユーザー指示「RPoem(open-runo-poem-compat、Poem互換API面)への移行も
+# 同時に始めて下さい」)。実体はtokio/hyper直接実装
+# (open_runo_router::hyper_compat)であり、本家poemには依存しない。
+open-runo-poem-compat = { path = "../../RPoem/crates/open-runo-poem-compat" }
+http-body-util = "0.1"
+hyper = { version = "1", features = ["full"] }
+bytes = "1"
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+schemars = "1"
+sonic-rs = "0.5"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+anyhow = { package = "rstd-anyhow", git = "https://github.com/aon-co-jp/RStd" }  # same type as open-cuda
+# open-cudaのCPUバックエンドをpath依存として使う(SET構成、CLAUDE.md参照)。
+# デフォルトfeature(winfsp_backend/gpu_accel)を持たないため、WinFsp SDK/dxc
+# 等は不要——rayon+anyhow+thiserror+tracingのみの軽量な依存グラフ。
+opencuda-core = { path = "../../open-cuda/crates/opencuda-core" }
+opencuda-cpu = { path = "../../open-cuda/crates/opencuda-cpu" }
+opencuda-blas = { path = "../../open-cuda/crates/opencuda-blas" }
+# CPU 命令セット検出・組み合わせディスパッチの共通基盤(2026-08-23 追加)
+open-cpu = { path = "../../open-cpu" }
+# OCR の字形照合(行列積)の共有クレート(RPoem)。
+open-runo-glyph = { path = "../../RPoem/crates/open-runo-glyph" }
+# multilingual-e5-small(MIT)による実際の文埋め込み+コサイン類似度で意図分類する
+# (旧: 固定語彙bag-of-words、2026-07-21移行、CLAUDE.md参照)。
+open-cuda-bert = { path = "../../open-cuda/crates/open-cuda-bert" }
+# GPT-2 124M(openai-community/gpt2)実学習済み重みをロードし自己回帰的に
+# 文章生成する(2026-07-25追加、CLAUDE.md参照)。意図分類(scoring.rs)とは
+# 別の目的の別エンドポイント(/v1/generate)として提供する。
+open-cuda-llm = { path = "../../open-cuda/crates/open-cuda-llm" }
+# モデルカタログ(2026-07-26追加)からのHugging Faceダウンロードに使う
+# HTTPクライアント。OpenSSL不要のrustls-tlsを使用(他リポジトリの既存
+# 方針〈aruaru-db等〉と同じ)。
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+# ハードウェア検出(2026-07-27追加、推奨LLMサイズ算出用)。既定では
+# 無効(opt-in feature) — CPUのみの環境やAndroid等クロスコンパイル環境で
+# Vulkanローダー/Windows SDKへの依存を強制しないため(既存の
+# opencuda-vulkan/opencuda-directx側の設計方針〈real-vulkan/real-dx12が
+# 既定featureに無い〉と同じ考え方)。`hw-detect-vulkan`/`hw-detect-directx`
+# を有効にした場合のみ実GPU検出を試みる。いずれも無効ならCPU固定
+# フォールバックのみで動作する(安全側)。
+opencuda-vulkan = { path = "../../open-cuda/crates/opencuda-vulkan", optional = true }
+opencuda-directx = { path = "../../open-cuda/crates/opencuda-directx", optional = true }
+# 地理・観光データベース(2026-08-11追加、ユーザー指示「日本全国・都道府県
+# 別、アメリカは州別、世界中の首都名や観光名所・名物料理・お土産の
+# DATABASEを作成して」)。aruaru-db(pgwireプロトコル、実質Postgres互換)へ
+# 接続するための素のPostgresクライアント。aruaru-dbは`DUAL_DATABASE_URL`
+# 経由で本物のPostgreSQLへ既にミラーする「DUAL DB」冗長化機能を持つため、
+# クライアント側は単一のPostgres接続を張るだけでよい(aruaru-db側で
+# 冗長化が完結する設計、詳細はPORTING.md参照)。
+tokio-postgres = "0.7"
+rand = "0.10"
+# 埋め込み地理データ(data/geo_content.json)のパースにはRJSON
+# (`../RJSON`、旧称RJSON/RustJSON)を使う(ユーザー指示「JSONより
+# RJSONを使って」)。内部的には`serde_json::Value`をそのまま使う設計
+# (このクレート自身のdocコメント参照)なので、`serde_json::from_value`は
+# 引き続き必要——置き換えたのは生の文字列パース呼び出し(`parse_strict`)
+# のみで、型付きDeserialize自体はserdeに委ねる。
+rjson = { path = "../../RJSON", features = ["fast"] }
+# base64: `POST /v1/transcribe` が受け取る 16kHz mono f32 PCM ペイロードの
+# デコードに使う。既存 crate(reqwest 等)が推移的に複数版を持つが、直接
+# 依存として明示しておく。
+base64 = "0.23"
+sha2 = "0.11"
+# 2026-08-29 方針変更: `POST /v1/transcribe` の実装は `whisper-rs`(C++
+# リンクが必要、Windows/MSVC でビルド不能な既知ブロッカーあり)を直接
+# 使うのをやめ、whisper.cpp の**プレビルド CLI を子プロセス起動**する
+# 方式へ変更した(`pg_dump` / `Expand-Archive` / `adb` と同じパターン)。
+# コンパイル時依存が無いため Cargo feature は不要。詳細は `src/transcribe.rs`
+# のモジュール doc、`SPEECH_RECOGNITION_REDESIGN.md` §P2-β 参照。
+
+[features]
+default = []
+hw-detect-vulkan = ["dep:opencuda-vulkan", "opencuda-vulkan/real-vulkan"]
+hw-detect-directx = ["dep:opencuda-directx", "opencuda-directx/real-dx12"]
+# 実推論ディスパッチ先としてVulkanDeviceを使うオプトインfeature
+# (2026-08-04追加、CLAUDE.md 2026-08-04 HANDOFF参照)。上記の
+# `hw-detect-vulkan`はハードウェア検出(推奨LLMサイズ算出)専用であり、
+# 本featureとは別軸——`main()`のデバイス選択(従来`CpuDevice::new(0)`
+# 固定)を`opencuda_vulkan::real::VulkanDevice`へ切り替える。既定では
+# 無効(CPUのみの環境やAndroid等クロスコンパイル環境にVulkanローダー
+# 依存を強制しないため、既存の`hw-detect-vulkan`と同じ設計方針)。
+real-vulkan = ["dep:opencuda-vulkan", "opencuda-vulkan/real-vulkan"]
+# 実推論の**密GEMMのみ**をD3D12 Compute(DXIL)へオフロードするオプトイン
+# feature(2026-08-23追加、CLAUDE.md 2026-08-23 HANDOFF参照)。上記の
+# `hw-detect-directx`(GPU検出専用)とは別軸。NVIDIA GPU非搭載の安価な
+# PCでもIntel/AMD統合GPUで計算支援を受けられるようにするための
+# 階層的アクセラレーション(CUDA/Vulkan → DirectX → CPU SIMD)の中間段。
+# **正直な開示**: オフロードされるのはQKV/attn_out/MLP/lm_headの密GEMMのみ
+# で、Attention・LayerNorm・GELUはCPU(open-cpu SIMD)のまま
+# (`DirectXDevice`はDXILカーネルしか実行できないため。
+# `open-cuda-llm::GptModel::set_matmul_dxil_offload`のdoc参照)。
+real-dx12 = ["dep:opencuda-directx", "opencuda-directx/real-dx12"]
+
+[dev-dependencies]
+tempfile = "3"
+mockito = "1"
+
+# Androidのリンク失敗対策(2026-11-06): open-cuda が git 版の open-cpu を引き、パス版と二重になって
+# 同名JNIシンボルが重複するため、git 版をパス版へ置き換えて1系統にそろえる。
+[patch."https://github.com/aon-co-jp/open-cpu"]
+open-cpu = { path = "../../open-cpu" }
+
+[workspace]
