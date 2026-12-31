@@ -6,30 +6,35 @@ use serde_json::Value;
 use std::io::Read;
 use std::time::Duration;
 
-struct Stack {
+struct Stack<'a> {
     key: &'static str,
-    name: &'static str,
+    name: &'a str,
     repos: &'static [&'static str],
     pages: &'static [&'static str],
     /// Our own frameworks have little written about them, so both Japanese and English are used.
     own: bool,
 }
 
-const fn stack(key: &'static str, name: &'static str, repos: &'static [&'static str], pages: &'static [&'static str]) -> Stack {
+const fn stack(key: &'static str, name: &'static str, repos: &'static [&'static str], pages: &'static [&'static str]) -> Stack<'static> {
     Stack { key, name, repos, pages, own: false }
 }
 
-const fn own(key: &'static str, name: &'static str, repos: &'static [&'static str]) -> Stack {
+const fn own(key: &'static str, name: &'static str, repos: &'static [&'static str]) -> Stack<'static> {
     Stack { key, name, repos, pages: &[], own: true }
 }
 
-const STACKS: &[Stack] = &[
+const STACKS: &[Stack<'static>] = &[
     stack("laravel", "PHP Laravel", &["laravel/framework"], &["https://laravel.com/docs", "https://laravel-news.com/"]),
     stack("fastapi", "Python FastAPI", &["fastapi/fastapi"], &["https://fastapi.tiangolo.com/"]),
     stack("rails", "Ruby on Rails", &["rails/rails"], &["https://guides.rubyonrails.org/", "https://rubyonrails.org/blog"]),
     stack("spring", "Java Spring Boot", &["spring-projects/spring-boot"], &["https://docs.spring.io/spring-boot/", "https://spring.io/blog"]),
     stack("poem", "Rust Poem", &["poem-web/poem"], &["https://docs.rs/poem/latest/poem/"]),
     stack("axum", "Rust Axum", &["tokio-rs/axum"], &["https://docs.rs/axum/latest/axum/", "https://tokio.rs/blog"]),
+    stack("tauri", "Tauri", &["tauri-apps/tauri"], &["https://v2.tauri.app/", "https://v2.tauri.app/blog/"]),
+    stack("flutter", "Flutter", &["flutter/flutter"], &["https://docs.flutter.dev/"]),
+    stack("reactnative", "React Native", &["facebook/react-native"], &["https://reactnative.dev/docs/getting-started", "https://reactnative.dev/blog"]),
+    stack("android", "Android Kotlin", &[], &["https://developer.android.com/guide"]),
+    stack("swift", "iOS Swift", &["swiftlang/swift"], &["https://developer.apple.com/documentation/swiftui"]),
     own("rpoem", "RPoem", &["aon-co-jp/RPoem"]),
     own("mfastapi", "mfastapi", &["aon-co-jp/mfastapi"]),
 ];
@@ -158,7 +163,14 @@ fn section(out: &mut String, title: &str, found: Result<Vec<String>, String>) {
 
 /// A short report for one framework.
 pub fn run(key: &str, question: &str) -> Result<String, String> {
-    let stack = STACKS.iter().find(|s| s.key == key).ok_or(format!("unknown framework; use one of: {}", keys()))?;
+    // Any other language or framework: GitHub and web search only, no address is made up from the name.
+    let named = !key.is_empty() && key.len() <= 30 && key.chars().all(|c| c.is_alphanumeric() || "+#.-_".contains(c));
+    let other = Stack { key: "", name: key, repos: &[], pages: &[], own: false };
+    let stack = match STACKS.iter().find(|s| s.key == key) {
+        Some(s) => s,
+        None if named => &other,
+        None => return Err(format!("give a language or framework name, such as: {}", keys())),
+    };
     let en = english(question);
     let original = words(question);
     if en.is_empty() && original.is_empty() {
@@ -167,17 +179,25 @@ pub fn run(key: &str, question: &str) -> Result<String, String> {
     // (query words, language label)
     let mut queries = vec![(en.clone(), "English")];
     if stack.own && !question.is_ascii() {
-        queries.push((original, "日本語"));
+        queries.push((original.clone(), "日本語"));
     }
     let mut out = format!("# {}: {}\n", stack.name, short(question, 200));
-    for (w, language) in queries.iter().filter(|q| !q.0.is_empty()) {
+    let mut found = false;
+    let japanese = (!stack.own && !question.is_ascii()).then_some((original, "日本語"));
+    for (i, (w, language)) in queries.iter().chain(japanese.iter()).enumerate() {
+        // Japanese is the fallback: only when English found nothing.
+        if w.is_empty() || (i >= queries.len() && found) {
+            continue;
+        }
         let q = w.iter().take(5).cloned().collect::<Vec<_>>().join(" ");
         for repo in stack.repos {
             section(&mut out, &format!("GitHub issues of {repo} ({language})"), github("issues", &format!("repo:{repo} is:issue {q}")));
         }
         let name = stack.name.rsplit(' ').next().unwrap_or(stack.name);
         section(&mut out, &format!("GitHub repositories ({language})"), github("repositories", &format!("{name} {q}")));
-        section(&mut out, &format!("Web search via aruaru-search ({language})"), web(&format!("{} {q}", stack.name)));
+        let results = web(&format!("{} {q}", stack.name));
+        found |= results.as_ref().is_ok_and(|r| !r.is_empty());
+        section(&mut out, &format!("Web search via aruaru-search ({language})"), results);
     }
     for page in stack.pages {
         section(&mut out, &format!("Official: {page}"), get(page, false).map(|html| relevant(visible(&html), &en)));
@@ -194,8 +214,8 @@ mod tests {
         assert_eq!(words("cookie の設定 /home/me/x token=abc a@b.jp"), ["cookie", "の設定"]);
         let page = "<html><style>p{}</style><p>How to set a <b>cookie</b> in a handler.</p><script>cookie()</script><p>Something else entirely here.</p></html>";
         assert_eq!(relevant(visible(page), &["Cookie".into()]), ["- How to set a cookie in a handler."]);
-        assert!(run("cobol", "x y").is_err());
-        for k in ["laravel", "fastapi", "rails", "spring", "poem", "axum", "rpoem"] {
+        assert!(run("../x", "x y").is_err());
+        for k in ["laravel", "fastapi", "rails", "spring", "poem", "axum", "rpoem", "tauri", "flutter", "android", "swift"] {
             assert!(keys().contains(k));
         }
     }

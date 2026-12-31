@@ -1,7 +1,7 @@
 # open-gtr
 
 ## 調査機能
-`gtr research <laravel|fastapi|rails|spring|poem|axum|rpoem|mfastapi> 質問`、チャットでは `/調査 poem 質問`。
+`gtr research <言語・フレームワーク名> 質問`(laravel fastapi rails spring poem axum tauri flutter reactnative android swift rpoem mfastapi は公式ページも調べます。他の名前は GitHub と Web 検索のみ)、チャットでは `/調査 poem 質問`。
 GitHub(公式リポジトリの issue とリポジトリ検索)、aruaru-search の Web 検索、公式サイトの該当段落だけを集めます。
 Google の公式検索 API は 2027-01-01 で終了のため使いません。任意: `GTR_GITHUB_TOKEN`(検索回数の上限を上げる)。
 
