@@ -16,7 +16,7 @@
 <p id="ir" role="status"></p>
 
 <h2>排気ガス対策のエンジン排気系とマフラー / Exhaust and muffler</h2>
-<p><label>燃料 / Fuel <select id="fuel"><option value="g">ガソリン / Petrol</option><option value="h">ハイブリッド / Hybrid</option><option value="d">ディーゼル / Diesel</option><option value="m">バイク / Motorcycle</option><option value="e">EV(排気なし)/ Electric</option></select></label><label>排気量 cc / Displacement <input id="cc" type="number" value="2000" min="30" max="30000"></label><label>最高回転数 rpm / Max rpm <input id="rpm" type="number" value="6500" min="1000" max="20000"></label><button id="make" type="button">自動設計して調べる / Design and search</button></p>
+<p><label>燃料 / Fuel <select id="fuel"><option value="g">ガソリン(レギュラー)/ Petrol, regular</option><option value="p">ガソリン(ハイオク)/ Petrol, premium</option><option value="r">ロータリー / Rotary</option><option value="h">ハイブリッド / Hybrid</option><option value="d">ディーゼル / Diesel</option><option value="dh">ディーゼルハイブリッド / Diesel hybrid</option><option value="m">バイク / Motorcycle</option><option value="e">EV(排気なし)/ Electric</option></select></label><label>排気量 cc / Displacement <input id="cc" type="number" value="2000" min="30" max="30000"></label><label>最高回転数 rpm / Max rpm <input id="rpm" type="number" value="6500" min="1000" max="20000"></label><button id="make" type="button">自動設計して調べる / Design and search</button></p>
 <div id="ex"></div><p><button id="dsvg" type="button">⬇ SVG</button><button id="ddxf" type="button">⬇ DXF</button><button id="dcsv" type="button">⬇ CSV</button></p>
 <h3>規制値の目安(乗用車・ガソリン、g/km)/ Reference limits</h3>
 <table><tr><th></th><th>CO</th><th>HC</th><th>NOx</th><th>PM</th></tr><tr><th>日本 2018 WLTC(平均値)</th><td>1.15</td><td>0.10 (NMHC)</td><td>0.05</td><td>0.005</td></tr><tr><th>EU Euro 6</th><td>1.0</td><td>0.10 (THC)</td><td>0.06</td><td>0.0045</td></tr></table>
@@ -40,12 +40,13 @@ function impact(){const drop=$('kind').value==='drop',x=num('v'),v=drop?Math.sqr
 let parts=[],rows=[];
 function exhaust(){const fuel=$('fuel').value,vd=num('cc')/1000,rpm=num('rpm');
  if(fuel==='e'){parts=[];rows=[];$('ex').textContent='EV は排気ガスを出さないので、排気系とマフラーはありません / No exhaust on an EV';return;}
- const q=vd/1000/2*rpm/60*.9*(fuel==='d'?2:2.7),dia=Math.sqrt(4*q/Math.PI/75)*1000,L=x=>f(x)+' L';
- const chain={g:[['三元触媒 / TWC',1],['GPF(粒子フィルター)',1.2],['サブマフラー / Resonator',3],['マフラー / Muffler',10]],h:[['電気加熱式三元触媒 / Heated TWC',1.1],['GPF(粒子フィルター)',1.2],['排熱回収器 / Heat recovery',1.5],['マフラー / Muffler',10]],d:[['酸化触媒 / DOC',.8],['DPF(粒子フィルター)',1.7],['尿素SCR / Urea SCR',2],['アンモニア除去触媒 / ASC',.5],['マフラー / Muffler',8]],m:[['三元触媒 / TWC',.6],['マフラー / Muffler',5]]}[fuel];
- parts=[['エキマニ / Manifold',null],...chain,['テールパイプ / Tail pipe',null]].map(([n,k])=>({n,vol:k&&k*vd,len:k?Math.max(120,Math.cbrt(4*k*vd/1000/Math.PI*4)*1000):300,d:k?Math.max(dia,Math.cbrt(4*k*vd/1000/Math.PI/2)*1000):dia}));
+ const q=vd/1000/2*rpm/60*.9*(fuel[0]==='d'?2:2.7)*(fuel==='r'?2:1),dia=Math.sqrt(4*q/Math.PI/75)*1000,L=x=>f(x)+' L';
+ const chain={g:[['三元触媒 / TWC',1],['GPF(粒子フィルター)',1.2],['サブマフラー / Resonator',3],['マフラー / Muffler',10]],h:[['電気加熱式三元触媒 / Heated TWC',1.1],['GPF(粒子フィルター)',1.2],['排熱回収器 / Heat recovery',1.5],['マフラー / Muffler',10]],d:[['酸化触媒 / DOC',.8],['DPF(粒子フィルター)',1.7],['尿素SCR / Urea SCR',2],['アンモニア除去触媒 / ASC',.5],['マフラー / Muffler',8]],m:[['三元触媒 / TWC',.6],['マフラー / Muffler',5]]};
+ const line=chain[{p:'g',r:'g',dh:'d'}[fuel]||fuel];
+ parts=[['エキマニ / Manifold',null],...line,['テールパイプ / Tail pipe',null]].map(([n,k])=>({n,vol:k&&k*vd,len:k?Math.max(120,Math.cbrt(4*k*vd/1000/Math.PI*4)*1000):300,d:k?Math.max(dia,Math.cbrt(4*k*vd/1000/Math.PI/2)*1000):dia}));
  rows=parts.map(p=>[p.n,p.vol?p.vol.toFixed(2):'',Math.round(p.d),Math.round(p.len)]);
  const t=document.createElement('table');for(const r of[['部品 / Part','容量 L','直径 mm','長さ mm'],...rows]){const tr=t.insertRow();for(const x of r)tr.insertCell().textContent=x;}
- const note=document.createElement('p');note.textContent='最大排気流量の目安 / peak gas flow '+f(q*1000)+' L/s、基本の配管径 / pipe '+Math.round(dia)+' mm。'+(fuel==='d'?' 空燃比制御・EGR・尿素タンクも必要です。':' O2/A-F センサーによる空燃比の制御も必要です。');
+ const note=document.createElement('p');note.textContent='最大排気流量の目安 / peak gas flow '+f(q*1000)+' L/s、基本の配管径 / pipe '+Math.round(dia)+' mm。'+(fuel[0]==='d'?' 空燃比制御・EGR・尿素タンクも必要です。':' O2/A-F センサーによる空燃比の制御も必要です。')+({p:' ハイオクはノックしにくく圧縮比を上げられますが、排気系の構成はレギュラーと同じです。',r:' ロータリーは排気量の2倍相当の流量で見積もり、排気温度が高いので耐熱材が必要です。',dh:' ハイブリッドは排気温度が下がりやすいので、触媒の保温が必要です。'}[fuel]||'');
  const d=document.createElement('div');d.innerHTML=svg();$('ex').replaceChildren(d,t,note);}
 const boxes=()=>{let x=20;return parts.map(p=>{const b={x,w:p.len,h:p.d,n:p.n};x+=p.len+60;return b;});};
 function svg(){const b=boxes(),W=b.at(-1).x+b.at(-1).w+20,H=Math.max(...b.map(x=>x.h))+160,y=H/2;return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'"><line x1="0" y1="'+y+'" x2="'+W+'" y2="'+y+'" stroke="#888" stroke-width="'+parts[0].d*.6+'"/>'+b.map((p,i)=>'<rect x="'+p.x+'" y="'+(y-p.h/2)+'" width="'+p.w+'" height="'+p.h+'" rx="12" fill="#cfe3f5" stroke="#123" stroke-width="3"/><text x="'+(p.x+p.w/2)+'" y="'+(i%2?H-20:40)+'" text-anchor="middle" font-size="32">'+p.n.split(' / ')[0]+'</text>').join('')+'</svg>';}
