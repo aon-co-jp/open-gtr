@@ -46,7 +46,7 @@ async function extract(body,from){const r=await fetch('open_gtr.Gtr/Convert',{me
  if(r.status===404||r.status===405)throw 'ダウンロード版の /create で使えます / Use /create in the downloaded app';
  if(!r.ok)throw (await r.json()).message;return r.text();}
 $('afile').onchange=async()=>{for(const f of $('afile').files){const ext=(f.name.split('.').pop()||'').toLowerCase();
-  try{if(f.type.startsWith('text/')||/^(txt|md|csv|json|xml|html?|css|js|ts|rs|c|h|cpp|py|go|java|kt|swift|toml|ya?ml|ini|log|svg|v|vhdl?|sch|kicad_sch|net)$/.test(ext))addRef(f.name,await f.text());
+  try{if(f.type.startsWith('text/')||/^(txt|md|csv|json|xml|html?|css|js|ts|rs|c|h|cpp|py|go|java|kt|swift|toml|ya?ml|ini|log|svg|v|vhdl?|sch|kicad_sch|net)$/.test(ext))addRef(f.webkitRelativePath||f.name,await f.text());
    else if(/^(pdf|docx?|odt|rtf|xlsx?|ods|pptx)$/.test(ext)){say('読み込み中 / Reading…');addRef(f.name,await extract(f,ext));}
    else say('この形式は読めません / Cannot read: '+f.name);
   }catch(x){say(f.name+': '+x);}}

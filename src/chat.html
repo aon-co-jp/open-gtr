@@ -11,7 +11,7 @@ Linux:    Environment="OLLAMA_ORIGINS=https://open-gtr.com,https://www.open-gtr.
 <form id="fm"><textarea id="tx" rows="3" style="width:100%;box-sizing:border-box" placeholder="メッセージ / Message" aria-label="message"></textarea>
 <p><label>ファイル(複数可)/ Files <input type="file" id="fl" multiple></label><br>
 <label>フォルダー / Folder <input type="file" id="fd" webkitdirectory></label></p>
-<p><button>送信 / Send</button> <button type="button" id="dl">会話をダウンロード / Download chat</button></p></form>
+<p><button>送信 / Send</button> <button type="button" id="dl">会話をダウンロード / Download chat</button> <button type="button" id="dlc">コードをファイルで保存 / Save code as files</button></p></form>
 <p><small>添付は文章やコードのファイル(1つ 200KB まで)と画像(8MB まで。画像に対応したモデルが必要)。PDF や Word は未対応です。フォルダーは文章やコードだけを読み、合計 200KB までです。.env や鍵のファイル、node_modules などは読みません。/ A folder sends text and code only, 200KB in all; .env, key files and node_modules are skipped.</small></p>
 <script>
 (()=>{
@@ -29,7 +29,7 @@ $('fm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{
  if(!$('md').value&&!await connect())return;
  let text=$('tx').value.trim();const images=[],names=[];
  for(const f of $('fl').files){const img=f.type.startsWith('image/');if(f.size>(img?8e6:2e5)){say('大きすぎます / Too large: '+f.name);return;}
-  if(img)images.push(await b64(f));else{const t=await f.text();if(t.includes('\0')){say('読めない形式です / Unsupported: '+f.name);return;}text+=`\n\n--- ${f.name} ---\n${t}`;}names.push(f.name);}
+  if(img)images.push(await b64(f));else{const t=await f.text();if(t.includes('\0')){say('読めない形式です / Unsupported: '+f.name);return;}text+=`\n\n--- ${gtrZip.path(f)} ---\n${t}`;}names.push(gtrZip.path(f));}
  let total=0,left=0;
  for(const f of $('fd').files){const path=f.webkitRelativePath||f.name;
   if(SKIP.test(path)||f.size>2e5){left++;continue;}const t=await f.text();if(t.includes('\0')||total+t.length>2e5){left++;continue;}
@@ -38,13 +38,23 @@ $('fm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{
  if(!text&&!images.length)return;
  const msg={role:'user',content:text};if(images.length)msg.images=images;
  add('あなた / You',$('tx').value+(names.length?` [${names.slice(0,20).join(', ')}${names.length>20?' …':''}]`:''));const out=add($('md').value,'…');
- const r=await fetch(base+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:$('md').value,options:{num_ctx:Math.min(65536,Math.max(8192,text.length+8192))},messages:[...history,msg]})});
+ const r=await fetch(base+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:$('md').value,options:{num_ctx:Math.min(65536,Math.max(8192,text.length+8192))},messages:[{role:'system',content:'When you write whole files, put each in its own code block and write the relative file path after the language on the opening fence, for example ```rust src/main.rs'},...history,msg]})});
  if(!r.ok){out.textContent='エラー / Error '+r.status;return;}
  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',ans='';
  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const ls=buf.split('\n');buf=ls.pop();
   for(const l of ls){if(!l)continue;const j=JSON.parse(l);if(j.error)throw j.error;ans+=j.message?.content||'';out.textContent=ans||'…';}}
  history.push(msg,{role:'assistant',content:ans});$('tx').value='';$('fl').value='';$('fd').value='';
 }catch(x){say('失敗しました / Failed: '+x);}finally{busy=false;}};
+/* Code blocks of the answers as files; a later block with the same path replaces the earlier one. */
+const EXT={rust:'rs',python:'py',javascript:'js',typescript:'ts',html:'html',css:'css',json:'json',toml:'toml',yaml:'yml',bash:'sh',sh:'sh',go:'go',java:'java',c:'c',cpp:'cpp',csharp:'cs',kotlin:'kt',swift:'swift',ruby:'rb',php:'php',sql:'sql',markdown:'md',mojo:'mojo',verilog:'v',vhdl:'vhd',xml:'xml'};
+function codeFiles(){const files=new Map();let n=0;
+ for(const m of history.filter(x=>x.role==='assistant'))for(const c of m.content.matchAll(/(?:^|\n)([^\n]*)\n?[ \t]*```([^\n`]*)\n([\s\S]*?)\n[ \t]*```/g)){
+  const[,before,info,body]=c,words=info.trim().split(/[\s:]+/),lang=words[0].toLowerCase();
+  const named=s=>/^[\w.\-\/]*[\w\-]\.[A-Za-z0-9]{1,8}$/.test(s)||/(^|\/)(Dockerfile|Makefile)$/.test(s);
+  const file=words.map(w=>w.replace(/^(file|title|path)=/,'').replace(/["']/g,'')).find(named)||before.split(/[\s`*:()#"']+|:|ファイル名/).filter(Boolean).reverse().find(named)||'code-'+(++n)+'.'+(EXT[lang]||'txt');
+  files.set(file.replace(/^(\.?\/)+/,''),new Blob([body+'\n'],{type:'text/plain'}));}
+ return [...files];}
+$('dlc').onclick=()=>{const f=codeFiles();if(!f.length){say('コードがまだありません / No code yet');return;}gtrPick(f,'open-gtr-code.zip');};
 $('dl').onclick=()=>gtrSave(new Blob([history.map(m=>`## ${m.role}\n${m.content}\n`).join('\n')],{type:'text/markdown'}),'open-gtr-chat.md');
 })();
 </script>

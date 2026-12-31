@@ -1,0 +1,69 @@
+<style>#gtrpick{max-width:96vw;width:34rem}#gtrpick ul{max-height:45vh;overflow:auto;padding:0;list-style:none}#gtrpick li{word-break:break-all;padding:3px 0}.att{margin:4px 0;font-size:.9em}.att ul{max-height:9rem;overflow:auto;margin:4px 0;padding-left:1.2em}.att li{word-break:break-all}</style>
+<script>
+/* Several files and folders on every attach field: add again and again, remove, and save them all as one ZIP. */
+(()=>{
+/* Never take these from a chosen folder: secrets, dependencies and build output. */
+const SKIP=/(^|\/)(\.git|node_modules|target|dist|build|\.ssh|\.aws)\/|(^|\/)\.env|\.(pem|key|p12|pfx|jks|keystore|asc|gpg)$|(^|\/)id_(rsa|ed25519|ecdsa)|token|secret|password|credential|パスワード|暗証/i;
+const path=f=>f.gtrPath||f.webkitRelativePath||f.name;
+const CRC=new Uint32Array(256).map((_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n;});
+/* ZIP without compression, UTF-8 names. entries: [name, Blob] */
+async function zip(entries){const enc=new TextEncoder(),parts=[],dir=[],used=new Set();let at=0,size=0;
+ if(entries.length>60000||entries.reduce((n,e)=>n+e[1].size,0)>5e8)throw new Error('ZIP は 500MB まで / ZIP is limited to 500MB');
+ const head=(sig,fields)=>{const b=[];const put=(v,n)=>{for(let i=0;i<n;i++)b.push(v/2**(8*i)&255);};put(sig,4);for(const[v,n]of fields)put(v,n);return new Uint8Array(b);};
+ const d=new Date(),time=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1,date=(d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate();
+ for(const[raw,blob]of entries){let name=raw.replace(/\\/g,'/').split('/').filter(s=>s&&s!=='.'&&s!=='..').join('/')||'file';
+  for(let i=2,o=name;used.has(name);i++)name=o.replace(/(\.[^./]*)?$/,' ('+i+')$1');used.add(name);
+  const data=new Uint8Array(await blob.arrayBuffer()),nm=enc.encode(name);let c=~0;for(const x of data)c=CRC[(c^x)&255]^(c>>>8);c=~c>>>0;
+  const common=[[20,2],[0x800,2],[0,2],[time,2],[date,2],[c,4],[data.length,4],[data.length,4],[nm.length,2],[0,2]];
+  parts.push(head(0x04034b50,common),nm,data);dir.push(head(0x02014b50,[[20,2],...common,[0,2],[0,2],[0,2],[0,4],[at,4]]),nm);at+=30+nm.length+data.length;}
+ for(const p of dir)size+=p.length;
+ return new Blob([...parts,...dir,head(0x06054b50,[[0,2],[0,2],[used.size,2],[used.size,2],[size,4],[at,4],[0,2]])],{type:'application/zip'});}
+function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);}
+window.gtrZip={zip,save,path};
+const clean=raw=>raw.replace(/\\/g,'/').split('/').map(s=>s.replace(/[<>:"|?*\x00-\x1f]/g,'_')).filter(s=>s&&s!=='.'&&s!=='..');
+/* Choose files and folders from a list, then save them one by one, into a folder, or as one ZIP. entries: [path, Blob] */
+window.gtrPick=(entries,zipName='open-gtr.zip')=>{if(!entries.length)return;document.getElementById('gtrpick')?.remove();
+ const dlg=document.createElement('dialog'),list=document.createElement('ul'),note=document.createElement('p'),boxes=[],folders=[];dlg.id='gtrpick';note.setAttribute('role','status');
+ const row=(text,depth,change)=>{const li=document.createElement('li'),l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=true;c.onchange=()=>change(c);l.style.paddingLeft=depth+'em';l.append(c,' '+text);li.append(l);list.append(li);return c;};
+ const count=()=>{for(const[dir,c]of folders){const inside=boxes.filter((b,i)=>entries[i][0].startsWith(dir)),n=inside.filter(b=>b.checked).length;c.checked=n===inside.length;c.indeterminate=n>0&&n<inside.length;}note.textContent=boxes.filter(b=>b.checked).length+' / '+entries.length+' 件を選択 / selected';};
+ entries=[...entries].sort((a,b)=>a[0].localeCompare(b[0]));const seen=new Set();
+ for(const[p]of entries){const parts=p.split('/');let dir='';for(let i=0;i<parts.length-1;i++){dir+=parts[i]+'/';if(seen.has(dir))continue;seen.add(dir);const d=dir;folders.push([d,row('📁 '+parts[i]+'/',i*1.2,c=>{boxes.forEach((b,k)=>{if(entries[k][0].startsWith(d))b.checked=c.checked;});count();})]);}
+  boxes.push(row('📄 '+parts.at(-1),(parts.length-1)*1.2,count));}
+ const chosen=()=>entries.filter((e,i)=>boxes[i].checked);
+ const all=on=>{boxes.forEach(b=>b.checked=on);count();};
+ const act=(text,run)=>button(text,async()=>{const c=chosen();if(!c.length){note.textContent='ファイルを選んでください / Select files';return;}try{await run(c);}catch(x){if(x.name!=='AbortError')note.textContent=x.message||String(x);}});
+ const acts=document.createElement('p');
+ acts.append(act('⬇ ZIPに圧縮して保存 / As ZIP',async c=>{save(await zip(c),zipName);note.textContent='ZIP: '+c.length;}),' ',
+  act('⬇ 1つずつ保存 / Each file',async c=>{for(const[p,b]of c){save(b,clean(p).join('_')||'file');await new Promise(r=>setTimeout(r,400));}note.textContent='保存 / saved: '+c.length;}),' ');
+ if(window.showDirectoryPicker)acts.append(act('📁 フォルダーのまま保存 / Keep folders',async c=>{const root=await window.showDirectoryPicker({mode:'readwrite'});
+  /* A new folder every time, so nothing of yours is overwritten. */
+  const name='open-gtr-'+new Date().toISOString().replace(/\D/g,'').slice(0,14),top=await root.getDirectoryHandle(name,{create:true});
+  for(const[p,b]of c){const parts=clean(p),file=parts.pop()||'file';let d=top;for(const s of parts)d=await d.getDirectoryHandle(s,{create:true});const w=await(await d.getFileHandle(file,{create:true})).createWritable();await w.write(b);await w.close();}
+  note.textContent=name+' に保存しました / saved: '+c.length;}));
+ else{const s=document.createElement('small');s.textContent='このブラウザでフォルダーの形を保つには ZIP を選んでください / Use ZIP to keep folders in this browser';acts.append(document.createElement('br'),s);}
+ const top=document.createElement('p');top.append(button('すべて選択 / All',()=>all(true)),' ',button('すべて外す / None',()=>all(false)),' ',button('閉じる / Close',()=>dlg.close()));
+ dlg.append(top,list,note,acts);document.body.append(dlg);count();dlg.showModal();};
+const set=(input,files)=>{const t=new DataTransfer();for(const f of files)t.items.add(f);input.files=t.files;};
+function folderPicker(done){const p=document.createElement('input');p.type='file';p.webkitdirectory=true;p.hidden=true;
+ p.onchange=()=>{const all=[...p.files],ok=all.filter(f=>!SKIP.test(path(f)));p.value='';done(ok,all.length-ok.length);};return p;}
+function button(text,click){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=click;return b;}
+function enhance(id,{folder=true,keep=true}={}){const input=document.getElementById(id);if(!input)return;
+ const isDir=input.hasAttribute('webkitdirectory');input.multiple=true;
+ const box=document.createElement('div'),list=document.createElement('ul'),note=document.createElement('span');box.className='att';note.setAttribute('role','status');
+ let stored=[];
+ const render=()=>{list.replaceChildren(...stored.slice(0,300).map((f,i)=>{const li=document.createElement('li');li.append(path(f)+' ',button('×',()=>{stored.splice(i,1);set(input,stored);render();}));return li;}));
+  note.textContent=stored.length?stored.length+' 件 / files':'';zipB.hidden=clearB.hidden=!stored.length;};
+ const add=files=>{const seen=new Set(stored.map(f=>path(f)+'|'+f.size+'|'+f.lastModified));stored=stored.concat(files.filter(f=>!seen.has(path(f)+'|'+f.size+'|'+f.lastModified)));set(input,stored);render();};
+ const zipB=button('⬇ 選んで保存・ZIP / Download',()=>gtrPick(stored.map(f=>[path(f),f]),'attachments.zip'));
+ const clearB=button('すべて外す / Clear',()=>{stored=[];input.value='';render();});
+ if(folder&&!isDir){const p=folderPicker((files,left)=>{if(keep)add(files);else{set(input,files);input.dispatchEvent(new Event('change'));}if(left)note.textContent+=' (秘密・生成物 '+left+' 件は除外 / skipped)';});
+  box.append(button('📁 フォルダーを追加 / Add folder',()=>p.click()),p,' ');}
+ if(keep){box.append(zipB,' ',clearB,' ',note,list);
+  input.addEventListener('click',()=>{if(!input.files.length&&stored.length){stored=[];render();}});
+  input.addEventListener('change',()=>{const picked=[...input.files].filter(f=>!isDir||!SKIP.test(path(f)));if(!picked.length){set(input,stored);return;}add(picked);});
+  setInterval(()=>{if(stored.length&&!input.files.length){stored=[];render();}},1000);render();}
+ else box.append(note);
+ (input.closest('label')||input).after(box);}
+enhance('fl',{folder:false});enhance('fd');enhance('sfiles');enhance('cf');enhance('afile',{keep:false});
+})();
+</script>

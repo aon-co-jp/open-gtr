@@ -397,7 +397,7 @@ pub fn serve_llm(port: u16) -> Result<(), String> {
 
 /// Both pages show the same comparison of the local engines.
 fn with_engines(page: &str) -> String {
-    page.replace("<!--ENGINES-->", include_str!("engines.html")).replace("<!--BRAIN-->", include_str!("brain.html")).replace("<!--CHANT-->", include_str!("chant.html")).replace("<!--MUSIC-->", include_str!("music.html")).replace("<!--CHAT-->", include_str!("chat.html")).replace("<!--SEMI-->", include_str!("semi.html")).replace("<!--VIDEO-->", include_str!("video.html"))
+    page.replace("<!--ENGINES-->", include_str!("engines.html")).replace("<!--BRAIN-->", include_str!("brain.html")).replace("<!--CHANT-->", include_str!("chant.html")).replace("<!--MUSIC-->", include_str!("music.html")).replace("<!--CHAT-->", include_str!("chat.html")).replace("<!--SEMI-->", include_str!("semi.html")).replace("<!--ATTACH-->", include_str!("attach.html")).replace("<!--VIDEO-->", include_str!("video.html"))
 }
 
 /// Opt in only, because it replaces a program on this PC. Uses mistral.rs's own updater.

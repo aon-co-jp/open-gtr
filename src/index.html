@@ -129,19 +129,23 @@ $('run').onclick = () => {
   call('Run', {args});
 };
 $('cv').onclick = async () => {
-  const f = $('cf').files[0], url = $('cu').value.trim();
-  if (!f && !url) return;
-  $('out').textContent = '...';
+  const files = [...$('cf').files], url = $('cu').value.trim();
+  if (!files.length && !url) return;
+  const to = $('ct').value, done = [], failed = [];
   try {
-    const from = url ? 'url' : f.name.split('.').pop(), to = $('ct').value;
-    const r = await fetch('open_gtr.Gtr/Convert', {method: 'POST', body: url || f, headers: {'content-type': 'application/octet-stream', 'x-from': from, 'x-to': to, 'x-paper': $('cp').value, 'x-dpi': $('cd').value, 'x-page': $('cg').value}});
-    if (!r.ok) { if (r.status === 401) $('login').open = true; $('out').textContent = (await r.json()).message; return; }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(await r.blob());
-    a.download = (url ? 'page' : f.name.replace(/\.[^.]*$/, '')) + '.' + to;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    $('out').textContent = 'OK';
+    for (const f of url ? [null] : files) {
+      const name = f ? gtrZip.path(f) : 'page';
+      $('out').textContent = (done.length + failed.length + 1) + '/' + (files.length || 1) + ' ' + name;
+      const from = f ? f.name.split('.').pop() : 'url';
+      const r = await fetch('open_gtr.Gtr/Convert', {method: 'POST', body: f || url, headers: {'content-type': 'application/octet-stream', 'x-from': from, 'x-to': to, 'x-paper': $('cp').value, 'x-dpi': $('cd').value, 'x-page': $('cg').value}});
+      if (r.ok) { done.push([name.replace(/\.[^./]*$/, '') + '.' + to, await r.blob()]); continue; }
+      const why = (await r.json()).message;
+      if (r.status === 401) { $('login').open = true; $('out').textContent = why; return; }
+      failed.push(name + ': ' + why);
+    }
+    if (done.length === 1) gtrZip.save(done[0][1], done[0][0].split('/').pop());
+    else if (done.length) gtrPick(done, 'converted.zip');
+    $('out').textContent = ['OK ' + done.length, ...failed].join('\n');
   } catch (e) { $('out').textContent = String(e); }
 };
 $('mup').onclick = async () => {
@@ -155,3 +159,4 @@ $('mup').onclick = async () => {
   } catch (e) { $('out').textContent = String(e); }
 };
 </script>
+<!--ATTACH-->
