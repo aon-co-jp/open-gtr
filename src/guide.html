@@ -17,6 +17,9 @@ Run open source AI models on your own PC, free. With a local model your input st
 <small>自分の PC の AI モデルを使います。結果の良さはモデルで変わります。コードと回路は下書きで、確認が必要です。設計仕様書・PDF・テキストの添付と貼り付けもできます。/ Uses a model on your PC; quality depends on the model. Code and circuits are drafts that need checking. You can attach or paste specifications, PDFs and text.</small></p>
 <p><strong>基本は、ダウンロードして使ってください。</strong>下のチャットは、お試し用です。<br><strong>Please download the app and use it.</strong> The chat below is for a quick try.</p>
 <p><a href="https://github.com/aon-co-jp/open-gtr/releases/latest" style="display:inline-block;padding:.6em 1.2em;border-radius:8px;background:#0a7fd0;color:#fff">ダウンロード / Download</a></p>
+<h2>VS Code 拡張 / VS Code extension</h2>
+<p><a href="https://github.com/aon-co-jp/open-gtr/releases/latest">open-gtr-vscode.vsix</a>(次の版から)。複数のフォルダーとファイルをマウスでもパス入力でも指定でき、エディターで範囲に色を付けて、ローカル AI と相談できます。<br>
+Add several folders and files by mouse or typed path, mark ranges in color in the editor, and ask your local model. <code>code --install-extension open-gtr-vscode.vsix</code></p>
 <h2>ファイル変換 / File conversion</h2>
 <p>ダウンロード版で、Word・Excel・HTML・Web ページを PDF に、PDF を画像(PNG・JPG)・Word・Excel・HTML に変換できます。用紙サイズと解像度も選べます。ファイルは PC の外に送りません。画像(PNG・JPG・WebP・BMP・GIF・TIFF)、音声(MP3・WAV・FLAC・M4A・OGG・Opus)、動画(MP4・MKV・WebM・MOV・AVI)の相互変換もできます。<br>
 Images, audio and video convert too. In the downloaded app: Office files and web pages to PDF, and PDF to images, Word, Excel or HTML, with a choice of paper size and resolution. Your files stay on your PC.</p>
@@ -36,6 +39,9 @@ Images, audio and video convert too. In the downloaded app: Office files and web
 <li>PC の環境変数を設定します。/ Set on the PC: <code>GTR_PUBLIC_HOSTS</code>(そのホスト名 / that name)、<code>GTR_LOGIN_EMAILS</code>(自分のメール / your address)、<code>GTR_SMTP_URL</code>・<code>GTR_MAIL_FROM</code>(ワンタイムパスワードを送るメールサーバー / mail server for the one time password)。パスワードは PC にだけ書き、チャットに貼らないでください。/ Keep the mail password on the PC only.</li>
 <li>PC で <code>gtr web</code> を起動し、スマホで <code>https://ホスト名/</code> を開いて、メールに届くコードでログインします。/ Start it, open the address on the phone, log in with the mailed code.</li>
 </ol>
+<h2>VS Code 拡張 / VS Code extension</h2>
+<p><a href="https://github.com/aon-co-jp/open-gtr/releases/latest">open-gtr.vsix</a> を入れ、「open-gtr: 作る / Create」を実行します。作業フォルダとファイルはマウスでも入力でも指定でき、複数まとめて扱えます。書き込む前に確認します。<br>
+Install the .vsix and run "open-gtr: Create". Pick or type several work folders and files; it asks before writing.</p>
 <h2>使い方 / How to use</h2>
 <ol>
 <li><a href="https://ollama.com/download">Ollama</a> を入れる / Install Ollama.</li>

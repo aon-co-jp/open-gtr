@@ -1,0 +1,33 @@
+{
+  "name": "open-gtr",
+  "displayName": "open-gtr",
+  "description": "ローカルAIでWeb・スマホアプリ・コードを作る / Build sites, apps and code with a local model",
+  "version": "0.2.0",
+  "publisher": "aon-co-jp",
+  "repository": { "type": "git", "url": "https://github.com/aon-co-jp/open-gtr" },
+  "license": "SEE LICENSE IN ../README.md",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "activationEvents": [],
+  "capabilities": { "untrustedWorkspaces": { "supported": false } },
+  "contributes": {
+    "commands": [
+      { "command": "open-gtr.chat", "title": "open-gtr: チャットと作成 / Chat and create" },
+      { "command": "open-gtr.addFiles", "title": "open-gtr: ファイルを追加 / Add files" },
+      { "command": "open-gtr.addFolders", "title": "open-gtr: フォルダーを追加 / Add folders" },
+      { "command": "open-gtr.addPath", "title": "open-gtr: パスを入力して追加 / Add by typing a path" },
+      { "command": "open-gtr.mark", "title": "open-gtr: 選択範囲に色を付けて指定 / Mark selection with a color" },
+      { "command": "open-gtr.clear", "title": "open-gtr: 指定を全部外す / Clear all" }
+    ],
+    "menus": {
+      "editor/context": [ { "command": "open-gtr.mark", "when": "editorHasSelection", "group": "open-gtr" } ],
+      "explorer/context": [ { "command": "open-gtr.addFiles", "group": "open-gtr" } ]
+    },
+    "configuration": {
+      "title": "open-gtr",
+      "properties": {
+        "open-gtr.model": { "type": "string", "default": "", "description": "Ollama model. Empty: the first installed one." }
+      }
+    }
+  }
+}

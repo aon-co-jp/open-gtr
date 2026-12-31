@@ -9,13 +9,16 @@ Linux:    Environment="OLLAMA_ORIGINS=https://open-gtr.com,https://www.open-gtr.
 <p><button type="button" id="cn">Ollama に接続 / Connect</button> <select id="md" aria-label="model"></select> <span id="st" role="status"></span></p>
 <div id="log" style="white-space:pre-wrap;max-height:24rem;overflow-y:auto"></div>
 <form id="fm"><textarea id="tx" rows="3" style="width:100%;box-sizing:border-box" placeholder="メッセージ / Message" aria-label="message"></textarea>
-<p><label>添付 / Attach <input type="file" id="fl" multiple></label></p>
+<p><label>ファイル(複数可)/ Files <input type="file" id="fl" multiple></label><br>
+<label>フォルダー / Folder <input type="file" id="fd" webkitdirectory></label></p>
 <p><button>送信 / Send</button> <button type="button" id="dl">会話をダウンロード / Download chat</button></p></form>
-<p><small>添付は文章やコードのファイル(1つ 200KB まで)と画像(8MB まで。画像に対応したモデルが必要)。PDF や Word は未対応です。</small></p>
+<p><small>添付は文章やコードのファイル(1つ 200KB まで)と画像(8MB まで。画像に対応したモデルが必要)。PDF や Word は未対応です。フォルダーは文章やコードだけを読み、合計 200KB までです。.env や鍵のファイル、node_modules などは読みません。/ A folder sends text and code only, 200KB in all; .env, key files and node_modules are skipped.</small></p>
 <script>
 (()=>{
 const $=i=>document.getElementById(i),base='http://127.0.0.1:11434',history=[];let busy=false;
 const say=t=>$('st').textContent=t;
+/* Never read these from a chosen folder: secrets, dependencies and build output. */
+const SKIP=/(^|\/)(\.git|node_modules|target|dist|build|\.ssh|\.aws)\/|(^|\/)\.env|\.(pem|key|p12|pfx|jks|keystore|asc|gpg)$|(^|\/)id_(rsa|ed25519|ecdsa)|token|secret|password|credential|パスワード|暗証/i;
 function add(who,t){const p=document.createElement('p'),b=document.createElement('b'),s=document.createElement('span');b.textContent=who+': ';s.textContent=t;p.append(b,s);$('log').append(p);p.scrollIntoView({block:'nearest'});return s;}
 async function connect(){try{const r=await fetch(base+'/api/tags');if(!r.ok)throw 0;const m=(await r.json()).models.map(x=>x.name).filter(n=>!/embed|bge/.test(n));
  $('md').replaceChildren(...m.map(n=>new Option(n)));say(m.length?'接続しました / Connected':'モデルがありません / No model installed');return m.length>0;}
@@ -27,15 +30,20 @@ $('fm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{
  let text=$('tx').value.trim();const images=[],names=[];
  for(const f of $('fl').files){const img=f.type.startsWith('image/');if(f.size>(img?8e6:2e5)){say('大きすぎます / Too large: '+f.name);return;}
   if(img)images.push(await b64(f));else{const t=await f.text();if(t.includes('\0')){say('読めない形式です / Unsupported: '+f.name);return;}text+=`\n\n--- ${f.name} ---\n${t}`;}names.push(f.name);}
+ let total=0,left=0;
+ for(const f of $('fd').files){const path=f.webkitRelativePath||f.name;
+  if(SKIP.test(path)||f.size>2e5){left++;continue;}const t=await f.text();if(t.includes('\0')||total+t.length>2e5){left++;continue;}
+  total+=t.length;text+=`\n\n--- ${path} ---\n${t}`;names.push(path);}
+ if(left)say(left+' 件は読みませんでした / files skipped');
  if(!text&&!images.length)return;
  const msg={role:'user',content:text};if(images.length)msg.images=images;
- add('あなた / You',$('tx').value+(names.length?` [${names.join(', ')}]`:''));const out=add($('md').value,'…');say('');
- const r=await fetch(base+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:$('md').value,messages:[...history,msg]})});
+ add('あなた / You',$('tx').value+(names.length?` [${names.slice(0,20).join(', ')}${names.length>20?' …':''}]`:''));const out=add($('md').value,'…');
+ const r=await fetch(base+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:$('md').value,options:{num_ctx:Math.min(65536,Math.max(8192,text.length+8192))},messages:[...history,msg]})});
  if(!r.ok){out.textContent='エラー / Error '+r.status;return;}
  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',ans='';
  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const ls=buf.split('\n');buf=ls.pop();
   for(const l of ls){if(!l)continue;const j=JSON.parse(l);if(j.error)throw j.error;ans+=j.message?.content||'';out.textContent=ans||'…';}}
- history.push(msg,{role:'assistant',content:ans});$('tx').value='';$('fl').value='';
+ history.push(msg,{role:'assistant',content:ans});$('tx').value='';$('fl').value='';$('fd').value='';
 }catch(x){say('失敗しました / Failed: '+x);}finally{busy=false;}};
 $('dl').onclick=()=>gtrSave(new Blob([history.map(m=>`## ${m.role}\n${m.content}\n`).join('\n')],{type:'text/markdown'}),'open-gtr-chat.md');
 })();
