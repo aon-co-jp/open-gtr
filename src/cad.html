@@ -10,6 +10,7 @@
 <button type="button" id="apply">言葉から反映 / Apply words</button> <button type="button" id="cn">Ollama に接続(任意)/ Connect AI</button> <select id="md" aria-label="model" hidden></select> <span id="st" role="status"></span></p>
 <fieldset><legend>部品と寸法(m)/ Parts and size (m)</legend><div id="form"></div></fieldset>
 <p><canvas id="view" width="900" height="500" aria-label="3D preview"></canvas><br><small>ドラッグで回転 / Drag to rotate</small></p>
+<p id="info"></p>
 <h2>三面図 / Three views</h2><div id="sheet"></div>
 <h2>参考資料の自動検索(日本語と英語)/ References</h2>
 <div id="refs" aria-live="polite">検索中 / Searching…</div>
@@ -20,19 +21,20 @@
 <!--ATTACH-->
 <script>const $=i=>document.getElementById(i),say=t=>$('st').textContent=t;</script>
 <script>
-const FILE='open-gtr-vehicle',colour=n=>/window/.test(n)?[35,60,95]:/damper|isolator|tmd|brace/.test(n)?[210,70,60]:/beam|pylon|rail|slab|column|guide|ground|core/.test(n)?[150,150,145]:/tyre/.test(n)?[50,50,55]:/blade|wing|fin|tailplane/.test(n)?[150,170,190]:/engine|motor|block|cyl|nacelle|nozzle|exhaust/.test(n)?[190,140,80]:/battery|inverter/.test(n)?[60,150,90]:/cabin|hub|spinner/.test(n)?[120,160,200]:[40,120,200];
+const FILE='open-gtr-vehicle',colour=n=>/sensor/.test(n)?[0,150,90]:/axle|differential|shaft|drawbar|frame/.test(n)?[110,110,120]:/window/.test(n)?[35,60,95]:/damper|isolator|tmd|brace/.test(n)?[210,70,60]:/beam|pylon|rail|slab|column|guide|ground|core/.test(n)?[150,150,145]:/tyre/.test(n)?[50,50,55]:/blade|wing|fin|tailplane/.test(n)?[150,170,190]:/engine|motor|block|cyl|nacelle|nozzle|exhaust/.test(n)?[190,140,80]:/battery|inverter/.test(n)?[60,150,90]:/cabin|hub|spinner/.test(n)?[120,160,200]:[40,120,200];
 </script>
 <!--GEO-->
 <script>
 (()=>{
 /* ---- engines and power units, drawn as outer shapes ---- */
+let CUR={};
 function engine(kind,at,s,tag){const[x,y,z]=at,cyl=(n,p,q,r)=>tube(tag+'_'+n,p,q,r);
  if(kind==='turbofan'){loft(tag+'_nacelle',[[x-s*.9,s*.45,s*.45,z,y],[x-s*.4,s*.8,s*.8,z,y],[x+s*.6,s,s,z,y],[x+s*.9,s*.92,s*.92,z,y]]);cyl('spinner',[x+s*.9,y,z],[x+s*1.1,y,z],s*.18);}
  else if(kind==='motor'){cyl('motor',[x,y-s*.35,z],[x,y+s*.35,z],s*.3);box(tag+'_inverter',[x,y,z+s*.42],[s*.5,s*.6,s*.18]);}
- else if(kind==='rotary'){const r=s*.34;for(let i=0;i<2;i++){const hx=x-s*.3+i*s*.36;for(const k of[-1,1])tube(tag+'_housing'+(i+1)+(k>0?'_top':'_bottom'),[hx,y,z+k*r*.45],[hx+s*.24,y,z+k*r*.45],r,r,20);}cyl('eccentric_shaft',[x-s*.45,y,z],[x+s*.55,y,z],s*.06);cyl('pulley',[x+s*.55,y,z],[x+s*.63,y,z],s*.14);}
+ else if(kind==='rotary'){const r=s*.34;const rn=Math.min(4,CUR.cyl);for(let i=0;i<rn;i++){const hx=x-s*.3+i*s*.72/rn;for(const k of[-1,1])tube(tag+'_housing'+(i+1)+(k>0?'_top':'_bottom'),[hx,y,z+k*r*.45],[hx+s*.48/rn,y,z+k*r*.45],r,r,20);}cyl('eccentric_shaft',[x-s*.45,y,z],[x+s*.55,y,z],s*.06);cyl('pulley',[x+s*.55,y,z],[x+s*.63,y,z],s*.14);}
  else if(kind==='rocket'){tube(tag+'_mount',[x,y,z],[x-s*.3,y,z],s*.25);tube(tag+'_nozzle',[x-s*.3,y,z],[x-s,y,z],s*.2,s*.45);}
- else{box(tag+'_block',[x,y,z],[s,s*.55,s*.35]);const n=kind==='inline'?1:2;for(let b=0;b<n;b++){const side=n===1?0:b?1:-1,ang=kind==='boxer'?Math.PI/2:kind==='v'?Math.PI/4:0;
-   for(let i=0;i<4;i++){const p=[x-s*.36+i*s*.24,y+side*s*.12,z+s*.08];tube(tag+'_cyl'+(b*4+i+1),p,[p[0],p[1]+side*Math.sin(ang)*s*.45,p[2]+Math.cos(ang)*s*.45],s*.1);}}
+ else{box(tag+'_block',[x,y,z],[s,s*.55,s*.35]);const n=kind==='inline'||CUR.cyl<2?1:2,per=Math.ceil(CUR.cyl/n),gap=s*.96/Math.max(4,per);for(let b=0;b<n;b++){const side=n===1?0:b?1:-1,ang=kind==='boxer'?Math.PI/2:kind==='v'?Math.PI/4:0;
+   for(let i=0;i<per&&b*per+i<CUR.cyl;i++){const p=[x-s*.48+gap*(i+.5),y+side*s*.12,z+s*.08];tube(tag+'_cyl'+(b*per+i+1),p,[p[0],p[1]+side*Math.sin(ang)*s*.45,p[2]+Math.cos(ang)*s*.45],Math.min(s*.1,gap*.42));}}
   cyl('pulley',[x+s*.5,y,z],[x+s*.6,y,z],s*.15);}}
 /* ---- assembly ---- */
 /* window bands on both sides, one per deck */
@@ -63,9 +65,11 @@ function building(p){const{L,W,H}=p,n=Math.max(1,Math.round(p.floors)),fh=H/n,d=
 /* a double-deck bus is one tall box with two rows of windows */
 function bus(p){const{L,W,H}=p,R=p.wheelD/2,g=R*.6;loft('body',[[-L/2,W*.96,H-g,(H+g)/2],[-L*.46,W,H-g,(H+g)/2],[L*.45,W,H-g,(H+g)/2],[L/2,W*.92,(H-g)*.93,g+(H-g)*.47]],10,24);
  windows('bus',-L*.01,L*.82,W,[g+(H-g)*.34,g+(H-g)*.74],(H-g)*.2);for(const x of[-.32,.32])for(const s of[-1,1])wheel('wheel'+(x>0?'F':'R')+(s>0?'L':'R'),x*L,s*W*.42,R,R,W*.14);}
-function build(p){parts=[];if(p.body==='building'){building(p);return parts;}if(p.body==='car'&&p.decks===2){bus(p);return parts;}if(p.body==='train')train(p);const{L,W,H}=p,R=p.wheelD/2,two=p.body==='bike'||p.body==='scooter'||p.body==='bicycle';let belly=0,deck=H;
+function build(p){CUR=p;parts=[];if(p.body==='building'){building(p);return parts;}if(p.body==='car'&&p.decks===2){bus(p);return parts;}if(p.body==='train')train(p);const{L,W,H}=p,R=p.wheelD/2,two=p.body==='bike'||p.body==='scooter'||p.body==='bicycle';let belly=0,deck=H;
  if(p.body==='car'){const g=R*.55,hh=H-g;belly=g;loft('body',[[-L/2,W*.86,hh*.42,g+hh*.3],[-L*.38,W,hh*.55,g+hh*.3],[0,W,hh*.55,g+hh*.29],[L*.34,W*.98,hh*.46,g+hh*.25],[L/2,W*.8,hh*.22,g+hh*.2]],6,24);
   loft('cabin',[[-L*.3,W*.8,hh*.06,g+hh*.56],[-L*.18,W*.82,hh*.48,g+hh*.76],[L*.04,W*.8,hh*.48,g+hh*.76],[L*.2,W*.78,hh*.06,g+hh*.55]],4,24);}
+ else if(p.body==='truck'){belly=R*1.1;box('frame',[0,0,belly],[L*.98,W*.5,H*.07]);loft('cab',[[L*.24,W,H*.72,belly+H*.36],[L*.46,W,H*.72,belly+H*.36],[L/2,W*.94,H*.5,belly+H*.27]],8,24);box('cargo',[-L*.13,0,belly+(H-belly)*.55],[L*.7,W,(H-belly)*.9]);windows('cab',L*.38,L*.14,W,[belly+H*.5],H*.14);}
+ else if(p.body==='bus'){belly=R*.6;loft('body',[[-L/2,W*.96,H-belly,(H+belly)/2],[-L*.47,W,H-belly,(H+belly)/2],[L*.46,W,H-belly,(H+belly)/2],[L/2,W*.92,(H-belly)*.94,belly+(H-belly)*.47]],10,24);windows('bus',-L*.01,L*.84,W,p.decks===2?[belly+(H-belly)*.34,belly+(H-belly)*.74]:[belly+(H-belly)*.66],(H-belly)*(p.decks===2?.2:.28));}
  else if(p.body==='formula'){belly=R*.3;loft('monocoque',[[-L*.36,W*.24,H*.35,H*.35],[-L*.1,W*.4,H*.5,H*.38],[L*.1,W*.26,H*.45,H*.35],[L*.47,W*.07,H*.14,H*.24]],4);box('floor',[-L*.05,0,H*.13],[L*.6,W*.7,H*.06]);tube('intake',[-L*.08,0,H*.6],[-L*.02,0,H*.9],H*.1);
   box('front_wing',[L*.46,0,H*.12],[L*.09,W*.95,H*.06]);box('rear_wing',[-L*.45,0,H*.88],[L*.08,W*.55,H*.07]);for(const s of[-1,1])box('rear_wing_plate'+(s>0?'L':'R'),[-L*.45,s*W*.27,H*.66],[L*.08,.03,H*.5]);}
  else if(p.body==='plane'){const r=p.gear?H*.16:0;belly=r;const d=W,z=r+d/2;deck=z+d/2;loft('fuselage',[[-L/2,d*.14,d*.14,z+d*.3],[-L*.32,d*.62,d*.62,z+d*.1],[-L*.12,d,d,z],[L*.32,d,d,z],[L*.44,d*.72,d*.72,z],[L/2,d*.16,d*.16,z-d*.06]],2,24);}
@@ -84,9 +88,25 @@ function build(p){parts=[];if(p.body==='building'){building(p);return parts;}if(
   belly=R;deck=H*.7;}
  if(p.body==='plane'&&p.decks===2)windows('cabin',0,L*.55,W,[belly+W*.35,belly+W*.72],W*.08);
  /* wheels for cars; landing gear for aircraft */
- if(!two&&p.wheels){const w=p.body==='formula'?R*1.05:Math.min(R*.75,W*.16),y=p.body==='plane'?W*.7:W/2-w*.35,pos=p.wheels===2?[[0,1],[0,-1]]:p.wheels===3?[[L*.34,0],[-L*.3,1],[-L*.3,-1]]:p.wheels===6?[[L*.32,1],[L*.32,-1],[-L*.2,1],[-L*.2,-1],[-L*.36,1],[-L*.36,-1]]:[[L*.32,1],[L*.32,-1],[-L*.3,1],[-L*.3,-1]];
+ if(!two&&p.wheels){const w=p.body==='formula'?R*1.05:Math.min(R*.75,W*.16),y=p.body==='plane'?W*.7:W/2-w*.35,pos=p.wheels===2?[[0,1],[0,-1]]:p.wheels===3?[[L*.34,0],[-L*.3,1],[-L*.3,-1]]:p.wheels===8?[[L*.38,1],[L*.38,-1],[L*.24,1],[L*.24,-1],[-L*.24,1],[-L*.24,-1],[-L*.38,1],[-L*.38,-1]]:p.wheels===6?[[L*.32,1],[L*.32,-1],[-L*.2,1],[-L*.2,-1],[-L*.36,1],[-L*.36,-1]]:[[L*.32,1],[L*.32,-1],[-L*.3,1],[-L*.3,-1]];
   if(p.body==='plane'){const r=H*.05;tube('gear_nose',[L*.34,0,r],[L*.34,0,belly+.1],r*.25);wheel('wheel_nose',L*.34,0,r,r,r*.7);for(const s of[-1,1]){const g=s>0?'L':'R';tube('gear'+g,[-L*.06,s*y,r],[-L*.06,s*W*.35,belly+W*.2],r*.3);wheel('wheel_main'+g,-L*.06,s*y,r,r,r*.9);}}
-  else pos.forEach(([x,s],i)=>wheel('wheel'+(i+1),x,s*y,R,R,w));}
+  else{pos.forEach(([x,s],i)=>wheel('wheel'+(i+1),x,s*y,R,R,w));
+   /* drive line: axles and differentials on the driven wheels */
+   if(p.engine!=='none'&&p.wheels>=4&&['car','truck','bus','formula'].includes(p.body)){const xs=[...new Set(pos.map(q=>q[0]))],on=xs.filter(x=>p.drive==='4'||(p.drive==='2F'?x>0:x<0));
+    on.forEach((x,i)=>{tube('drive_axle'+(i+1),[x,-y,R],[x,y,R],R*.09);box('differential'+(i+1),[x,0,R],[R*.5,R*.55,R*.45]);});
+    if(p.engine!=='motor'&&on.some(x=>x<0))tube('propeller_shaft',[L*.28,0,R],[Math.min(...on),0,R],R*.07);}}}
+ /* a second unit pulled behind a truck or a bus */
+ if(p.trailer==1&&(p.body==='truck'||p.body==='bus')){const lt=L*.85,g=p.body==='bus'?.9:1.4,cx=-L/2-g-lt/2,z=belly+(H-belly)*.55;
+  if(p.body==='bus'){box('bellows',[-L/2-g/2,0,z],[g,W*.92,(H-belly)*.85]);box('trailer_body',[cx,0,belly+(H-belly)/2],[lt,W,H-belly]);windows('trailer',cx,lt*.86,W,[belly+(H-belly)*.66],(H-belly)*.26);}
+  else{tube('drawbar',[-L/2,0,belly],[cx+lt/2,0,belly],.09);box('trailer_frame',[cx,0,belly],[lt,W*.5,H*.07]);box('trailer_cargo',[cx,0,z],[lt*.96,W,(H-belly)*.9]);}
+  const w=Math.min(R*.75,W*.16);for(const[i,x]of[cx+lt*.32,cx-lt*.3].entries())for(const s of[-1,1])wheel('trailer_wheel'+(i+1)+(s>0?'L':'R'),x,s*(W/2-w*.35),R,R,w);}
+ /* automated driving: where the sensors sit */
+ const lv=p.adas;if(lv!=='none'&&['car','truck','bus','formula'].includes(p.body)){const top=p.body==='car'&&p.decks!==2?H*.99:H,mid=belly+(top-belly)*.35,q=Math.min(.14,W*.07);
+  box('sensor_front_camera',[L*(p.body==='car'?.06:.49),0,p.body==='car'?top*.93:top*.6],[q,q*2,q]);box('sensor_front_radar',[L/2,0,mid],[q,q*2,q]);
+  for(const x of[-1,1])for(const s of[-1,1]){const n=(x>0?'F':'B')+(s>0?'L':'R');box('sensor_corner_radar'+n,[x*L*.47,s*W*.46,mid],[q,q,q]);box('sensor_ultrasonic'+n,[x*L*.49,s*W*.25,mid*.8],[q*.5,q*.5,q*.5]);
+   if(lv==='l4'){tube('sensor_lidar_corner'+n,[x*L*.45,s*W*.52,mid],[x*L*.45,s*W*.52,mid+q*1.4],q);box('sensor_side_camera'+n,[x*L*.2,s*W*.53,top*.7],[q,q*.6,q*.6]);}}
+  if(lv==='l3'||lv==='l4')box('sensor_front_lidar',[L*.49,0,mid+q*2],[q,q*3,q]);
+  if(lv==='l4'){tube('sensor_roof_lidar',[0,0,top],[0,0,top+q*2.4],q*1.3);box('sensor_computer',[-L*.3,0,belly+(top-belly)*.25],[q*4,q*5,q*1.5]);}}
  /* wings and tail */
  const span=p.span,zw=p.body==='plane'?belly+W*.35:p.body==='car'?belly+(H-belly)*.3:H*.55,chord=p.wing==='delta'?L*.5:p.wing==='swept'?L*.2:p.wing==='straight'?L*.14:0;
  if(chord)for(const s of[-1,1]){const root=s*W*.4,tip=s*span/2,xa=L*.08,sweep=p.wing==='delta'?chord*.8:p.wing==='swept'?L*.2:0,tc=p.wing==='delta'?chord*.14:chord*(p.wing==='swept'?.28:.75);
@@ -115,7 +135,7 @@ function build(p){parts=[];if(p.body==='building'){building(p);return parts;}if(
    else if(kind==='motor')box('battery',[0,0,two?R*1.45:belly+.08],[two?L*.2:L*.42,W*(two?.5:.75),two?H*.18:.14]);}}
  return parts;}
 /* ---- presets: typical sizes of each class, not any maker's product ---- */
-const base={body:'car',L:4.6,W:1.8,H:1.45,wheels:4,wheelD:.66,wing:'none',span:0,tail:'none',rotor:'none',rotorD:0,engine:'inline',engines:1,gear:true,decks:1,cars:1,support:'rail',floors:10,damper:'none'};
+const base={body:'car',L:4.6,W:1.8,H:1.45,wheels:4,wheelD:.66,wing:'none',span:0,tail:'none',rotor:'none',rotorD:0,engine:'inline',engines:1,gear:true,cyl:4,cc:2000,fuel:'g',drive:'2F',trailer:0,adas:'none',decks:1,cars:1,support:'rail',floors:10,damper:'none'};
 const T=o=>P({body:'train',L:20,W:2.9,H:3.4,wheels:0,engine:'none',cars:3,...o}),Bd=o=>P({body:'building',L:30,W:20,H:60,wheels:0,engine:'none',floors:15,...o});
 const P=(o)=>({...base,...o});
 const PRESETS={
@@ -123,7 +143,7 @@ const PRESETS={
  monorail:['懸垂式モノレール(高架)/ Suspended monorail',T({L:14,W:2.6,H:3,cars:2,support:'hang'})],hanglinear:['懸垂式リニア(高架)/ Suspended maglev',T({L:14,W:2.6,H:3,cars:2,support:'hang_maglev'})],maglev:['リニアモーターカー / Maglev',T({L:25,H:3.1,cars:3,support:'maglev'})],
  ddbus:['二階建てバス / Double-deck bus',P({L:11,W:2.5,H:4.2,wheelD:1,decks:2,engine:'none'})],
  quake:['耐震ビル(ブレース)/ Braced building',Bd({damper:'brace'})],isolated:['免震ビル(基礎)/ Base-isolated building',Bd({damper:'base'})],midiso:['中間層免震ビル / Mid-story isolation',Bd({damper:'mid',H:100,floors:25})],tmd:['制振ビル(TMD)/ Tuned mass damper tower',Bd({damper:'tmd',H:160,floors:40})],linked:['連結制振(高層と低層)/ Coupled towers',Bd({damper:'link',H:100,floors:25,L:24})],
- sedan:['セダン / Sedan',P({})],suv:['SUV',P({L:4.8,W:1.95,H:1.75,wheelD:.76,engine:'v'})],super:['スーパーカー / Supercar',P({L:4.5,W:2,H:1.17,wheelD:.7,engine:'v'})],
+ sedan:['セダン / Sedan',P({})],suv:['SUV(4WD)',P({L:4.8,W:1.95,H:1.75,wheelD:.76,engine:'v',cyl:6,cc:3000,drive:'4'})],dsuv:['ディーゼル4WD SUV',P({L:4.8,W:1.9,H:1.8,wheelD:.76,fuel:'d',cc:2800,drive:'4'})],robotaxi:['自動運転EV(レベル4)/ Automated EV',P({H:1.75,engine:'motor',engines:2,drive:'4',adas:'l4'})],truck:['大型トラック / Heavy truck',P({body:'truck',L:11,W:2.5,H:3.6,wheels:6,wheelD:1,cyl:6,cc:13000,fuel:'d',drive:'2R'})],truck8:['8輪トラック / Eight-wheel truck',P({body:'truck',L:12,W:2.5,H:3.6,wheels:8,wheelD:1,cyl:8,cc:16000,fuel:'d',drive:'4'})],trailer:['2台連結トラック / Truck and trailer',P({body:'truck',L:10,W:2.5,H:3.6,wheels:6,wheelD:1,cyl:6,cc:13000,fuel:'d',drive:'2R',trailer:1})],bus:['路線バス / City bus',P({body:'bus',L:11,W:2.5,H:3.1,wheelD:.95,cyl:6,cc:9000,fuel:'d',drive:'2R'})],artbus:['連節バス / Articulated bus',P({body:'bus',L:10,W:2.5,H:3.1,wheelD:.95,cyl:6,cc:9000,fuel:'d',drive:'2R',trailer:1})],super:['スーパーカー / Supercar',P({L:4.5,W:2,H:1.17,wheelD:.7,engine:'v'})],
  sports:['スポーツカー(水平対向)/ Sports car (boxer)',P({L:4.5,W:1.85,H:1.3,engine:'boxer'})],rotary:['ロータリーエンジン車 / Rotary sports car',P({L:4.4,W:1.85,H:1.25,engine:'rotary'})],hybrid:['ハイブリッド車(PHEV)/ Plug-in hybrid',P({engine:'phev'})],ev:['EV',P({H:1.5,engine:'motor',engines:2})],
  f1:['F1型フォーミュラ / Formula racer',P({body:'formula',L:5.6,W:2,H:.95,wheelD:.72,engine:'v'})],
  bike:['大型バイク / Superbike',P({body:'bike',L:2.1,W:.75,H:1.15,wheels:2,wheelD:.62})],scooter:['スクーター / Scooter',P({body:'scooter',L:1.85,W:.7,H:1.15,wheels:2,wheelD:.4})],
@@ -138,17 +158,18 @@ const PRESETS={
  notar:['ノーター式ヘリ / NOTAR helicopter',P({body:'heli',L:6,W:1.9,H:2.6,wheels:0,tail:'fin',rotor:'notar',rotorD:8.3,engine:'none'})],
  flying:['空飛ぶ車(寄せ集め)/ Flying car (mix)',P({H:1.5,rotor:'quad',rotorD:1.6,engine:'motor'})],
  ev_jet:['ジェット付きF1(寄せ集め)/ Jet formula (mix)',P({body:'formula',L:5.6,W:2,H:1,wheelD:.72,engine:'turbofan',engines:2,span:3})]};
-const FIELDS=[['body','胴体 / Body',{train:'電車 / Train',building:'ビル / Building',car:'自動車 / Car',formula:'フォーミュラ / Formula',plane:'飛行機 / Plane',heli:'ヘリ / Helicopter',rocket:'ロケット / Rocket',bike:'バイク / Motorcycle',scooter:'スクーター / Scooter',bicycle:'自転車 / Bicycle'}],
- ['L','全長 / Length'],['W','全幅(胴体)/ Body width'],['H','全高 / Height'],['wheels','車輪 / Wheels',{0:'0',2:'2',3:'3',4:'4',6:'6'}],['wheelD','タイヤ径 / Wheel dia.'],
+const FIELDS=[['body','胴体 / Body',{truck:'トラック / Truck',bus:'バス / Bus',train:'電車 / Train',building:'ビル / Building',car:'自動車 / Car',formula:'フォーミュラ / Formula',plane:'飛行機 / Plane',heli:'ヘリ / Helicopter',rocket:'ロケット / Rocket',bike:'バイク / Motorcycle',scooter:'スクーター / Scooter',bicycle:'自転車 / Bicycle'}],
+ ['L','全長 / Length'],['W','全幅(胴体)/ Body width'],['H','全高 / Height'],['wheels','車輪 / Wheels',{0:'0',2:'2',3:'3',4:'4',6:'6',8:'8'}],['wheelD','タイヤ径 / Wheel dia.'],
  ['wing','翼 / Wing',{none:'なし / None',swept:'後退翼 / Swept',delta:'デルタ翼 / Delta',straight:'直線翼 / Straight'}],['span','翼幅 / Span'],['tail','尾翼 / Tail',{none:'なし / None',fin:'1枚 / Single',twin:'2枚 / Twin'}],
  ['rotor','ローター / Rotor',{none:'なし / None',tandem:'前後二重 / Tandem',coaxial:'同軸反転 / Coaxial',tilt:'ティルト / Tilt',quad:'4基 / Quad',notar:'ノーター / NOTAR',single:'通常(尾部ローター)/ Conventional'}],['rotorD','ローター径 / Rotor dia.'],
  ['engine','動力 / Power',{none:'なし / None',inline:'直列エンジン / Inline',v:'V型 / V',boxer:'水平対向 / Boxer',rotary:'ロータリー / Rotary',motor:'EVモーター / Electric',phev:'PHEV',turbofan:'ジェット / Turbofan',rocket:'ロケット / Rocket'}],['engines','基数 / Count'],
+ ['cyl','気筒数(ロータリーはローター数)/ Cylinders'],['cc','排気量 cc / Displacement'],['fuel','燃料 / Fuel',{g:'ガソリン(レギュラー)/ Regular',p:'ハイオク / Premium',d:'ディーゼル / Diesel'}],['drive','駆動 / Drive',{'2F':'2WD 前輪 / FWD','2R':'2WD 後輪 / RWD','4':'4WD・全輪 / All wheels'}],['trailer','連結 / Coupled unit',{0:'なし / None',1:'2台連結 / Two units'}],['adas','自動運転 / Automated driving',{none:'なし / None',l2:'レベル2相当のセンサー / L2 sensors',l3:'レベル3相当 / L3',l4:'レベル4相当(LiDAR)/ L4'}],
  ['decks','階数(乗り物)/ Decks',{1:'1階 / Single',2:'2階建て / Double'}],['cars','両数 / Train cars'],['support','軌道 / Track',{rail:'レール / Rail',maglev:'リニア / Maglev',hang:'懸垂式モノレール / Suspended',hang_maglev:'懸垂式リニア / Suspended maglev'}],
  ['floors','ビルの階数 / Floors'],['damper','耐震・制振 / Seismic',{none:'なし / None',brace:'ブレース / Braces',base:'基礎免震 / Base isolation',mid:'中間層免震 / Mid-story isolation',tmd:'TMD 制振 / Tuned mass',link:'連結制振 / Coupled towers'}]];
 let spec={...PRESETS.sedan[1]};
 /* keep every number usable, whatever a person or a model wrote */
 function fix(s){const num=(k,a,b)=>{const v=Number(s[k]);s[k]=Number.isFinite(v)?Math.min(b,Math.max(a,v)):base[k];};
- for(const[k,,o]of FIELDS)if(o&&!(String(s[k])in o))s[k]=base[k];s.wheels=Number(s.wheels);s.decks=Number(s.decks);num('cars',1,16);s.cars=Math.round(s.cars);num('floors',1,80);s.floors=Math.round(s.floors);num('L',.3,200);num('W',.2,30);num('H',.2,400);num('wheelD',.05,4);num('span',0,200);num('rotorD',0,60);num('engines',1,8);s.engines=Math.round(s.engines);
+ for(const[k,,o]of FIELDS)if(o&&!(String(s[k])in o))s[k]=base[k];s.wheels=Number(s.wheels);s.decks=Number(s.decks);num('cars',1,16);s.cars=Math.round(s.cars);num('floors',1,80);s.floors=Math.round(s.floors);num('L',.3,200);num('W',.2,30);num('H',.2,400);num('wheelD',.05,4);num('span',0,200);num('rotorD',0,60);num('engines',1,8);num('cyl',1,16);s.cyl=Math.round(s.cyl);num('cc',30,30000);s.trailer=Number(s.trailer);if(s.engine==='rotary'){s.cyl=Math.min(4,s.cyl);if(s.fuel==='d')s.fuel='g';}s.engines=Math.round(s.engines);
  if(s.wing!=='none'&&s.span<s.W*1.5)s.span=Math.max(s.W*2.5,s.L*.8);if(s.rotor!=='none'&&s.rotorD<.2)s.rotorD=s.rotor==='quad'?s.W*.8:s.L*.9;return s;}
 for(const[k,v]of Object.entries(PRESETS))$('preset').add(new Option(v[0],k));
 const inputs={};
@@ -157,6 +178,13 @@ for(const[k,label,opts]of FIELDS){const l=document.createElement('label'),e=docu
  e.onchange=()=>{spec[k]=e.value;update();};inputs[k]=e;$('form').append(l);}
 /* ---- words ---- */
 function words(t){const has=r=>r.test(t);for(const[k,r]of[['linked',/連結制振|打ち消し/],['midiso',/中間層免震/],['isolated',/免震|base isolat/i],['tmd',/TMD|制振|damper/i],['quake',/ビル|耐震|building/i],['hanglinear',/懸垂(式)?リニア/],['monorail',/モノレール|monorail|懸垂/i],['maglev',/リニア|maglev/i],['express',/特急|express/i],['liner',/ライナー|liner\b/i],['ddbus',/二階建てバス|double.?deck(er)? bus/i],['train',/電車|train/i],['jumbo',/ジャンボ|jumbo|airliner/i],['shuttle',/シャトル|shuttle/i],['rocket',/^(?!.*(ロケットエンジン)).*(ロケット|rocket)/i],['fighter',/戦闘機|fighter/i],['tilt',/オスプレイ|ティルト|tilt/i],['tandem',/タンデム|tandem|テールローターレス/i],['f1',/F1|FI ?マシン|フォーミュラ/i],['super',/スーパーカー|supercar|フェラーリ|ポルシェ|ブガッティ|ドガッティ/i],['suv',/SUV/i],['trike',/三輪車|tricycle/i],['bicycle',/自転車|bicycle/i],['scooter',/スクーター|scooter/i],['bike',/バイク|motorcycle/i],['sedan',/セダン|sedan|BMW|ベンツ|レクサス/i]])if(has(r)){spec={...PRESETS[k][1]};$('preset').value=k;break;}
+ if(has(/トラック|truck/i))spec={...PRESETS.truck[1]};else if(has(/バス(?!ター)|\bbus\b/i)&&!has(/二階建|2階建|double.?deck/i))spec={...PRESETS.bus[1]};
+ if(has(/連結(?!制振)|trailer|articulated/i))spec.trailer=1;
+ if(has(/4WD|AWD|四駆|全輪駆動/i))spec.drive='4';else if(has(/FF|前輪駆動/))spec.drive='2F';else if(has(/FR|後輪駆動|2WD/))spec.drive='2R';
+ const wn=t.match(/([2-468２-４６８]|二|三|四|六|八)輪(?!駆動)/);if(wn)spec.wheels={二:2,三:3,四:4,六:6,八:8}[wn[1]]??Number(wn[1].normalize('NFKC'));
+ const cy=t.match(/(\d{1,2})\s*(?:気筒|cyl)/i)||t.match(/(?:V|直列?)(\d{1,2})(?!\d)/i);if(cy)spec.cyl=Number(cy[1]);const cc=t.match(/(\d{2,5})\s*cc/i);if(cc)spec.cc=Number(cc[1]);
+ if(has(/ディーゼル|diesel/i))spec.fuel='d';else if(has(/ハイオク|premium/i))spec.fuel='p';else if(has(/レギュラー/))spec.fuel='g';
+ if(has(/自動運転|autonomous|self.?driving/i))spec.adas=has(/(レベル|level\s*)2/i)?'l2':has(/(レベル|level\s*)3/i)?'l3':'l4';
  if(has(/二階建|2階建|double.?deck/i))spec.decks=2;
  if(has(/ロータリー|rotary/i))spec.engine='rotary';else if(has(/ハイブリッド|hybrid|PHEV/i))spec.engine='phev';else if(has(/EV|電動|electric/i))spec.engine='motor';else if(has(/ジェット(?!機)|jet engine/i)&&!has(/ジャンボ/))spec.engine='turbofan';else if(has(/水平対向|boxer/i))spec.engine='boxer';else if(has(/V(型|8|12|6)/i))spec.engine='v';
  if(has(/翼|wing|飛ぶ|flying/i)&&spec.wing==='none')spec.wing=has(/デルタ|delta/i)?'delta':'swept';
@@ -166,14 +194,19 @@ $('apply').onclick=async()=>{const t=$('say').value.trim();if(!t)return;words(t)
  if($('md').value){say('AIが考え中 / Thinking…');try{const system='You adjust a vehicle concept model. Answer with one JSON object holding only fields to change. Fields: '+FIELDS.map(([k,l,o])=>k+(o?' one of '+Object.keys(o).join('|'):' number in metres or a count')).join('; ')+'. No weapons.';
    const r=await fetch('http://127.0.0.1:11434/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:$('md').value,stream:false,format:'json',messages:[{role:'system',content:system},{role:'user',content:'Current: '+JSON.stringify(spec)+'\nRequest: '+t}]})});
    const j=JSON.parse((await r.json()).message.content);for(const[k]of FIELDS)if(k in j)spec[k]=j[k];say('反映しました / Applied');}catch(x){say('AIは使えなかったので、言葉から反映しました / Applied by keywords');}}else say('言葉から反映しました / Applied by keywords');update();};
-function update(){fix(spec);for(const[k]of FIELDS)inputs[k].value=typeof spec[k]==='number'?Math.round(spec[k]*100)/100:spec[k];build(spec);draw();$('sheet').innerHTML=svg().replace(/ width="1600" height="\d+"/,'');clearTimeout(wait);wait=setTimeout(lookup,800);}
+function update(){fix(spec);for(const[k]of FIELDS)inputs[k].value=typeof spec[k]==='number'?Math.round(spec[k]*100)/100:spec[k];build(spec);draw();info();$('sheet').innerHTML=svg().replace(/ width="1600" height="\d+"/,'');clearTimeout(wait);wait=setTimeout(lookup,800);}
+/* what was designed, and the same engine carried to the safety and exhaust page */
+function info(){const s=spec,two=s.body==='bike'||s.body==='scooter',road=two||['car','truck','bus','formula'].includes(s.body),ice=road&&!['none','motor','turbofan','rocket'].includes(s.engine);
+ const fuel=s.engine==='motor'?'e':s.engine==='rotary'?'r':two?'m':s.engine==='phev'?(s.fuel==='d'?'dh':'h'):s.fuel,a=document.createElement('a');
+ a.href='safety?'+new URLSearchParams({what:FIELDS[0][2][s.body]?.split(' / ')[0]||s.body,fuel,cc:Math.round(s.cc),mass:Math.round(s.L*s.W*s.H*(two?150:120))});a.textContent='この設計を耐震・衝突・排気で調べる / Check shaking, impact and exhaust';
+ $('info').replaceChildren((ice?s.cyl+(s.engine==='rotary'?' ローター / rotors':' 気筒 / cylinders')+'、'+Math.round(s.cc)+' cc(1気筒 '+Math.round(s.cc/s.cyl)+' cc)。':'')+(road&&s.adas!=='none'?'緑の部品はセンサーの配置案で、自動運転のソフトは含みません / Green parts show sensor positions only. ':''),a);}
 $('preset').onchange=()=>{spec={...PRESETS[$('preset').value][1]};update();};
 window.DATA=()=>spec;
 /* Every time a drawing is made, look up references in Japanese and English. GitHub answers a browser directly;
    Google does not, so it is searched through the app on your PC when there is one, else opened by a link. */
 const seen=new Map();let asked='',wait;
-const QUERY={car:['自動車','car'],formula:['フォーミュラカー','formula race car'],plane:['飛行機','aircraft'],heli:['ヘリコプター','helicopter'],rocket:['ロケット','rocket'],bike:['オートバイ','motorcycle'],scooter:['スクーター','scooter'],bicycle:['自転車','bicycle'],train:['鉄道車両','train'],building:['耐震 制振 建築','seismic damper building']};
-async function lookup(){const extra=$('say').value.trim().slice(0,80),[ja,en]=QUERY[spec.body]||['乗り物','vehicle'],qs=[['日本語',(extra||ja)+' 設計図 CAD',ja+' CAD'],['English',en+' CAD blueprint design',en+' CAD']],key=spec.body+'|'+extra;if(key===asked)return;asked=key;
+const QUERY={truck:['トラック','truck'],bus:['バス','bus'],car:['自動車','car'],formula:['フォーミュラカー','formula race car'],plane:['飛行機','aircraft'],heli:['ヘリコプター','helicopter'],rocket:['ロケット','rocket'],bike:['オートバイ','motorcycle'],scooter:['スクーター','scooter'],bicycle:['自転車','bicycle'],train:['鉄道車両','train'],building:['耐震 制振 建築','seismic damper building']};
+async function lookup(){const extra=$('say').value.trim().slice(0,80),[ja,en]=QUERY[spec.body]||['乗り物','vehicle'],qs=[['日本語',(extra||ja)+({rotary:' ロータリーエンジン',motor:' EV',phev:' PHEV'}[spec.engine]||(spec.fuel==='d'?' ディーゼル':''))+(spec.adas==='none'?'':' 自動運転')+' 設計図 CAD',ja+(spec.adas==='none'?' CAD':' 自動運転')],['English',en+(spec.adas==='none'?'':' autonomous driving sensors')+' CAD blueprint design',spec.adas==='none'?en+' CAD':'autonomous driving '+en]],key=spec.body+'|'+extra+'|'+[spec.engine,spec.drive,spec.adas].join();if(key===asked)return;asked=key;
  const link=(u,t)=>{const a=document.createElement('a');a.href=u;a.textContent=t;a.target='_blank';a.rel='noreferrer';return a;};
  const groups=await Promise.all(qs.map(async([lang,q,gq])=>{const box=document.createElement('div'),h=document.createElement('h3'),ul=document.createElement('ul');h.textContent=lang;box.append(h,link('https://www.google.com/search?q='+encodeURIComponent(q),'Google: '+q),' / ',link('https://github.com/search?type=repositories&q='+encodeURIComponent(gq),'GitHub: '+gq),ul);
   const item=(u,t,d)=>{if(!/^https?:\/\//.test(u))return;const li=document.createElement('li');li.append(link(u,t),' '+(d||'').slice(0,120));ul.append(li);};

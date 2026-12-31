@@ -61,7 +61,7 @@ for(const i of['kind','v','s'])$(i).oninput=impact;
 for(const i of['fuel','cc','rpm'])$(i).onchange=exhaust;
 $('make').onclick=()=>{shake();impact();exhaust();const w=$('what').value.trim()||'設計',ex=$('fuel').value==='e'?'':' 排気ガス規制 マフラー';gtrRefs($('refs'),w+' 耐震 衝突安全 シミュレーション'+ex,'vibration crash simulation '+($('fuel').value==='e'?'':'exhaust emission muffler'));};
 /* opened from a drawing: ?what=…&mass=… */
-const q=new URLSearchParams(location.search);for(const i of['what','mass'])if(q.get(i))$(i).value=q.get(i).slice(0,60);
+const q=new URLSearchParams(location.search);for(const i of['what','mass','fuel','cc'])if(q.get(i)){const old=$(i).value;$(i).value=q.get(i).slice(0,60);if(!$(i).value)$(i).value=old;}
 shake();impact();exhaust();
 })();
 </script>

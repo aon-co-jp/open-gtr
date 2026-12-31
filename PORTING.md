@@ -34,3 +34,4 @@
 - 2026-12-31 追記: /cad に電車・懸垂式モノレール・リニア・二階建て・耐震/制振ビル、.k/.inp/.nas(形状メッシュのみ)、日英の参考検索(GitHub 自動、Google はリンクまたはローカルアプリ)を追加。 / Trains, monorail, maglev, double deck, seismic buildings, crash mesh files and JA/EN reference search.
 - 2026-12-31 追記: /safety(耐震・衝突落下の目安、排気系とマフラーの自動設計)と、生成時の日英検索(GitHubは自動、Googleはリンクか PC アプリ経由)。 / Added /safety and JA/EN reference search on generation.
 - 2026-12-31 追記: ロータリーエンジン(図面と排気系)、ハイオク、ディーゼルハイブリッドを追加。 / Added rotary engine (CAD and exhaust), premium petrol and diesel hybrid.
+- 2026-12-31 追記: 車両CADに気筒数・排気量・燃料・2WD/4WD・8輪・トラック/バス・2台連結・自動運転センサー配置を追加。 / Vehicle CAD: cylinders, displacement, fuel, drive, eight wheels, trucks and buses, coupled units, automated driving sensor layout.
