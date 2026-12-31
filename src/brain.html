@@ -28,7 +28,7 @@ const MAIN=[[[.56,-.15],[.34,-.08],[.12,-.06],[-.14,.03],[-.36,.2]],
  [[-.2,.5],[-.36,.56],[-.54,.5],[-.72,.38]]];
 function mainDist(Z,Y){let m=9;for(let k=0;k<MAIN.length;k++){const L=MAIN[k];for(let i=1;i<L.length;i++){const ax=L[i-1][0],ay=L[i-1][1],bx=L[i][0]-ax,by=L[i][1]-ay,
    t=Math.max(0,Math.min(1,((Z-ax)*bx+(Y-ay)*by)/(bx*bx+by*by)));const d=Math.hypot(Z-ax-t*bx,Y-ay-t*by)*(k?1:.6);if(d<m)m=d;}}return m;}
-for(const side of[-1,1])surface(420,580,(t,p)=>{const x=Math.sin(t)*Math.cos(p),y=Math.cos(t),z=Math.sin(t)*Math.sin(p);
+for(const side of[-1,1])surface(300,420,(t,p)=>{const x=Math.sin(t)*Math.cos(p),y=Math.cos(t),z=Math.sin(t)*Math.sin(p);
  let X=x*.56;const inner=side*X<0;if(inner)X*=.08;
  let Y=y*(y<0?.42:.70)+.14,Z=z*1.06*(1-.10*Math.max(0,y)*Math.max(0,-z));
  const temporal=Math.exp(-(((z-.12)/.42)**2))*Math.max(0,-y)*Math.abs(x);if(y<0)Y*=1-.42*fade(.3,.7,z);Y-=.38*temporal;X+=side*.1*temporal;Z+=.09*temporal;X+=side*.062;
@@ -73,7 +73,7 @@ const bolts=[];
 function bolt(){const path=[Math.random()*N.length|0];for(let i=0;i<6;i++){const n=L[path[i]].filter(x=>x!==path[i-1]);path.push(n[Math.random()*n.length|0]);}
  return{path,age:0,hue:Math.random()<.7?190:265};}
 let w=0,h=0,a=1.35;
-function size(){const r=Math.min(devicePixelRatio||1,2);w=c.width=b.width=c.clientWidth*r;h=c.height=b.height=c.clientHeight*r;}
+function size(){const r=Math.min(devicePixelRatio||1,1.5);w=c.width=b.width=c.clientWidth*r;h=c.height=b.height=c.clientHeight*r;}
 addEventListener('resize',size);size();
 function proj(v){const ca=Math.cos(a),sa=Math.sin(a),x=v[0]*ca+v[2]*sa,z=-v[0]*sa+v[2]*ca,y=v[1]*.97-z*.22,zz=v[1]*.22+z*.97;
  const s=Math.min(w/2.5,h/1.9)*3.6/(3.6-zz);return[w/2+x*s,h/2-y*s,zz];}
@@ -88,8 +88,10 @@ function fork(p,q,rough,out){const dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,d
  const o=(Math.random()-.5)*len*rough,m=[(p[0]+q[0])/2-dy/len*o,(p[1]+q[1])/2+dx/len*o];fork(p,m,rough*.85,out);fork(m,q,rough*.85,out);}
 function stroke(pts,u,hue,al){g.beginPath();g.moveTo(pts[0][0],pts[0][1]);for(const q of pts)g.lineTo(q[0],q[1]);
  for(const[wd,o,li]of[[10,.12,60],[4,.45,68],[1.4,1,94]]){g.strokeStyle=`hsla(${hue},100%,${li}%,${o*al})`;g.lineWidth=wd*u;g.stroke();}}
-function glow(q,r,al){const c2=g.createRadialGradient(q[0],q[1],0,q[0],q[1],r);c2.addColorStop(0,`rgba(235,252,255,${al})`);c2.addColorStop(.35,`rgba(80,200,255,${al*.5})`);c2.addColorStop(1,'rgba(40,120,255,0)');
- g.fillStyle=c2;g.fillRect(q[0]-r,q[1]-r,2*r,2*r);}
+/* The glow is drawn once and then stamped: a new gradient per neuron per frame made it stutter. */
+const dot=document.createElement('canvas');dot.width=dot.height=64;{const x=dot.getContext('2d'),c2=x.createRadialGradient(32,32,0,32,32,32);
+ c2.addColorStop(0,'rgba(235,252,255,1)');c2.addColorStop(.35,'rgba(80,200,255,.5)');c2.addColorStop(1,'rgba(40,120,255,0)');x.fillStyle=c2;x.fillRect(0,0,64,64);}
+function glow(q,r,al){g.globalAlpha=Math.max(0,Math.min(1,al));g.drawImage(dot,q[0]-r,q[1]-r,2*r,2*r);g.globalAlpha=1;}
 function think(u,Q){
  learn=links.size/520;if(learn>=1){links.forEach((v,k)=>{if(Math.random()<.85)links.delete(k);});power.fill(0);}
  g.lineCap=g.lineJoin='round';
@@ -116,7 +118,11 @@ function think(u,Q){
  for(let k=rings.length-1;k>=0;k--){const o=rings[k];if(++o.t>22){rings.splice(k,1);continue;}
   const q=Q[o.j];g.beginPath();g.arc(q[0],q[1],(3+o.t)*u,0,7);g.strokeStyle=`rgba(150,230,255,${(1-o.t/22)*.7})`;g.lineWidth=1.5*u;g.stroke();}
 }
-function frame(){
+/* The turn follows the clock, so a slow frame does not slow it down or make it jerk.
+   The lightning keeps its own 60 per second steps. */
+let last=0;
+function frame(now){
+ const dt=last&&now?Math.min(50,now-last):1000/60;last=now||0;
  if(gl){const s=Math.min(w/2.5,h/1.9);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform1f(ua,a);gl.uniform2f(usc,2*s/w,2*s/h);
   const draw=()=>{for(const[v,e,n]of bufs){gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);for(const[i,k,o]of attrs)gl.vertexAttribPointer(i,k,gl.FLOAT,false,36,o);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,0);}};
@@ -127,7 +133,7 @@ function frame(){
   gl.colorMask(true,true,true,true);gl.uniform1f(ual,.34);draw();}
  g.globalCompositeOperation='source-over';g.clearRect(0,0,w,h);g.globalCompositeOperation='lighter';
  think(w/800,N.map(proj));
- a+=calm?.0015:.005;requestAnimationFrame(frame);}
+ a+=(calm?.0015:.005)*dt*.06;requestAnimationFrame(frame);}
 frame();
 })();
 </script>

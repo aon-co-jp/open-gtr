@@ -12,6 +12,9 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch
 <!--BRAIN-->
 <p>オープンソースの AI モデルを、自分の PC で動かすアプリです(無料)。入力は、ローカルモデルを使う限り PC の外に出ません。<br>
 Run open source AI models on your own PC, free. With a local model your input stays on your PC.</p>
+<p><strong>できること:静止画の画像生成 AI、動画生成 AI(CG)、ホームページと WEB サイトの作成、スマホアプリ・デバイスドライバー・組み込みアプリ・OS の開発、オーディオ回路(DDC・USB-DAC・プリメインアンプ)の設計図(PNG・JPG・PDF 保存)。</strong><br>
+<strong>What you can do: AI still image generation, AI video generation (CG), homepages and websites; phone app, device driver, embedded and OS development; audio circuit diagrams (DDC, USB DAC, integrated amplifier) saved as PNG, JPG or PDF.</strong><br>
+<small>自分の PC の AI モデルを使います。結果の良さはモデルで変わります。コードと回路は下書きで、確認が必要です。設計仕様書・PDF・テキストの添付と貼り付けもできます。/ Uses a model on your PC; quality depends on the model. Code and circuits are drafts that need checking. You can attach or paste specifications, PDFs and text.</small></p>
 <p><strong>基本は、ダウンロードして使ってください。</strong>下のチャットは、お試し用です。<br><strong>Please download the app and use it.</strong> The chat below is for a quick try.</p>
 <p><a href="https://github.com/aon-co-jp/open-gtr/releases/latest" style="display:inline-block;padding:.6em 1.2em;border-radius:8px;background:#0a7fd0;color:#fff">ダウンロード / Download</a></p>
 <h2>ファイル変換 / File conversion</h2>
@@ -38,7 +41,7 @@ Images, audio and video convert too. In the downloaded app: Office files and web
 <li><a href="https://ollama.com/download">Ollama</a> を入れる / Install Ollama.</li>
 <li><a href="https://github.com/aon-co-jp/open-gtr/releases/latest">open-gtr をダウンロード / Download open-gtr</a> (Windows は setup.exe、macOS は dmg、Linux は deb。次の版から)</li>
 <li>モデルを入れる(数GB。小さい PC は 4b)/ Install a model (a few GB; use 4b on a small PC):
-<pre>gtr models install qwen3.5:4b .-download-ok</pre></li>
+<pre>gtr models install qwen3.5:4b --download-ok</pre></li>
 <li>インストーラーで入れた場合は「open-gtr」を開くだけです。単体ファイルの場合は、ダウンロードしたファイルを起動する(Windows はダブルクリック)。ブラウザが開きます。開かないときは <code>http://127.0.0.1:8199/</code>。<br>
 Start the downloaded file (double click on Windows). Your browser opens; if not, go to <code>http://127.0.0.1:8199/</code>.</li>
 </ol>

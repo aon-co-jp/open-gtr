@@ -468,6 +468,7 @@ pub fn serve(port: u16) -> Result<(), String> {
     let site = Arc::new(Site { port, public_hosts, auth });
     let app = Route::new()
         .at("/", get(index))
+        .at("/create", get(guide))
         .at("/open_gtr.Gtr/RequestCode", post(request_code))
         .at("/open_gtr.Gtr/VerifyCode", post(verify_code))
         .at("/open_gtr.Gtr/Doctor", post(doctor))

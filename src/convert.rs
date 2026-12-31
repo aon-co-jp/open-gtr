@@ -288,6 +288,15 @@ fn media(input: &Path, from: &str, to: &str, options: &Options, work: &Path) -> 
 
 /// Makes `<something>.<to>` inside the working folder from a file or a web address.
 pub fn convert(source: &str, to: &str, options: &Options, work: &Path) -> Result<PathBuf, String> {
+    if to == "txt" {
+        // The text of a document or web page, to attach it to a request.
+        let pdf = if extension(Path::new(source)) == "pdf" { PathBuf::from(source) } else { convert(source, "pdf", &Options::default(), work)? };
+        let out = work.join("text.txt");
+        let mut command = gs(&out)?;
+        command.arg("-sDEVICE=txtwrite").arg(&pdf);
+        run(command)?;
+        return Ok(out);
+    }
     options.check()?;
     if source.starts_with("http://") || source.starts_with("https://") {
         if to != "pdf" {
