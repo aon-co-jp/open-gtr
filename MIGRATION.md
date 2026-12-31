@@ -7,3 +7,9 @@
 - [ ] easy-web.tokyo/open-gtr.com の設置
 - [ ] 呼び出し元の切り替えと接続試験
 - [ ] 本人に再確認して aruaru-llm を削除(それまで削除・停止しない)
+
+## 2026-12-31 VPS の入れ替え
+- [x] 新しいバイナリー(a2d9397)を別ポートで試し、主な呼び出しの HTTP 状態が同じことを確認して本番(aruaru-llm.service)を入れ替えた。応答の中身の比較はしていない。
+- 古いバイナリー: /root/repository/aruaru-llm/target/release/aruaru-llm.prev-20261231185514
+- 直後の空きメモリーは約81MB(起動直後の値)。大きいモデルはこの VPS では動かせない。
+

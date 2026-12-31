@@ -28,6 +28,7 @@ mod chat_providers;
 mod device_pool;
 mod generic_classify;
 mod http_json;
+mod hybrid;
 mod connect;
 mod geo_content;
 mod auto_research;
@@ -155,6 +156,9 @@ struct ChatResponse {
 struct RerankRequest {
     query: String,
     documents: Vec<String>,
+    /// 真なら、意味の近さとキーワード一致(BM25)を順位で融合した点を返す(省略時は従来どおり)。
+    #[serde(default)]
+    hybrid: bool,
 }
 
 /// 検索語と各文書のコサイン類似度を返す。`aruaru-search`が検索結果を「意味の近さ」で並べ直すために使う
@@ -174,9 +178,16 @@ async fn rerank(req: Request, device: Arc<dyn GpuDevice>) -> Response {
     let dev = Arc::clone(&device);
     let result = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<f32>> {
         let qv = scoring::embed(&dev, &q, true)?;
-        docs.iter()
+        let dense = docs
+            .iter()
             .map(|d| Ok(open_cuda_bert::cosine_similarity(&qv, &scoring::embed(&dev, d, false)?)))
-            .collect()
+            .collect::<anyhow::Result<Vec<f32>>>()?;
+        if !req.hybrid {
+            return Ok(dense);
+        }
+        let texts: Vec<&str> = docs.iter().map(String::as_str).collect();
+        let words = hybrid::bm25(&q, &texts);
+        Ok(hybrid::rrf(&[(&dense, true), (&words, false)]))
     })
     .await;
     match result {

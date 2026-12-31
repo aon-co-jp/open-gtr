@@ -142,11 +142,16 @@ fn is_cjk(c: char) -> bool {
 /// 区切られないため、連続するCJK文字を**2文字ずつ重ねた断片(バイグラム)**にして比べる
 /// (2026-10-08: 日本語の知識がほぼ拾われなかった問題の対策。形態素解析器などの依存は増やさない)。
 pub(crate) fn words(s: &str) -> HashSet<String> {
+    terms(s).into_iter().collect()
+}
+
+/// `words`と同じ分け方で、出現回数を残す(BM25用)。
+pub(crate) fn terms(s: &str) -> Vec<String> {
     let lower = s.to_lowercase();
-    let mut out = HashSet::new();
+    let mut out = Vec::new();
     for token in lower.split(|c: char| !c.is_alphanumeric()) {
         let mut run: Vec<char> = Vec::new();
-        let mut flush = |run: &mut Vec<char>, cjk: bool, out: &mut HashSet<String>| {
+        let mut flush = |run: &mut Vec<char>, cjk: bool, out: &mut Vec<String>| {
             if run.is_empty() {
                 return;
             }
@@ -155,10 +160,10 @@ pub(crate) fn words(s: &str) -> HashSet<String> {
                     return; // 1文字だけの助詞などは雑音になるので使わない
                 }
                 for w in run.windows(2) {
-                    out.insert(w.iter().collect());
+                    out.push(w.iter().collect());
                 }
             } else if run.len() >= 2 {
-                out.insert(run.iter().collect());
+                out.push(run.iter().collect());
             }
             run.clear();
         };
@@ -294,16 +299,18 @@ pub fn search(query: &str, limit: usize) -> Vec<Entry> {
     if q.is_empty() {
         return Vec::new();
     }
-    let mut scored: Vec<(usize, Entry)> = list()
+    let items = list();
+    let texts: Vec<&str> = items.iter().map(|e| e.text.as_str()).collect();
+    let mut scored: Vec<(f32, Entry)> = crate::hybrid::bm25(query, &texts)
         .into_iter()
-        .map(|e| {
-            let mut score = words(&e.text).intersection(&q).count();
-            score += e.tags.iter().filter(|t| q.contains(&t.to_lowercase())).count() * 2;
+        .zip(items.iter().cloned())
+        .map(|(mut score, e)| {
+            score += e.tags.iter().filter(|t| q.contains(&t.to_lowercase())).count() as f32 * 2.0;
             (score, e)
         })
-        .filter(|(s, _)| *s > 0)
+        .filter(|(s, _)| *s > 0.0)
         .collect();
-    scored.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.created_unix.cmp(&a.1.created_unix)));
+    scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.created_unix.cmp(&a.1.created_unix)));
     scored.into_iter().take(limit).map(|(_, e)| e).collect()
 }
 
