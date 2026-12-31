@@ -14,6 +14,17 @@ fn down(e: impl Into<String>) -> (bool, String) {
     (false, e.into())
 }
 
+fn media_search(q: &str, n: u64) -> Result<Value, String> {
+    let url = setting("GTR_SEARCH_URL", "http://127.0.0.1:4610/aruaru_search.Search/Search");
+    let base = url.rsplit_once('/').map_or(url.as_str(), |(head, _)| head);
+    ureq::post(&format!("{base}/MediaSearch"))
+        .timeout(std::time::Duration::from_secs(40))
+        .send_json(json!({"q": q, "n": n}))
+        .map_err(|e| format!("aruaru-search did not answer: {e}"))?
+        .into_json()
+        .map_err(|e| e.to_string())
+}
+
 pub fn handle(method: &str, request: &Value) -> Answer {
     match method {
         "Runtime" => Ok(json!({"engine": chat_model(), "server": "open-gtr"})),
@@ -46,6 +57,12 @@ pub fn handle(method: &str, request: &Value) -> Answer {
             let q = text(request, "query", 300).map_err(bad)?;
             let n = request["max_results"].as_u64().unwrap_or(5).clamp(1, 20);
             search(q, n).map_err(down)
+        }
+        "MediaSearch" => {
+            // aruaru-search keeps to public domain and CC0 / CC BY(-SA) sources here.
+            let q = text(request, "q", 300).map_err(bad)?;
+            let n = request["n"].as_u64().unwrap_or(10).clamp(1, 30);
+            media_search(q, n).map_err(down)
         }
         "KnowledgeSearch" => {
             // One JSON object per line. Without a file there is simply no knowledge.
