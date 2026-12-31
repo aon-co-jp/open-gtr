@@ -29,7 +29,7 @@ for(const side of[-1,1])surface(150,200,(t,p)=>{const x=Math.sin(t)*Math.cos(p),
  let f=Math.abs(noise(wx*8.6+3,wy*8.6,wz*7.2));
  /* the lateral (Sylvian) fissure: one long deep groove on the outer side */
  const lat=inner?0:Math.exp(-(((Y-(-.08-.30*(Z-.25)))/.05)**2))*fade(.75,.45,Z)*fade(-.5,-.2,Z)*fade(.25,.5,Math.abs(x));
- f=Math.min(f,1-lat*1.1);
+ f=Math.max(0,Math.min(f,1-lat*1.1));
  const d=.925+.095*Math.sqrt(Math.min(1,f/.5))-.055*lat;
  return[X*d,(Y-.14)*d+.14,Z*d,Math.min(f,1)];});
 surface(90,80,(t,p)=>{const stripe=Math.abs(Math.sin(t*19+1.5*noise(p*2,t*3,0))),r=.94+.06*fade(0,.6,stripe);
