@@ -1,0 +1,59 @@
+<div id="mz">
+<p><button type="button" id="mbgm" aria-expanded="false">🎵 BGM(YouTube)</button></p>
+<div id="mbox" hidden>
+<p>言葉 / Language: <label><input type="radio" name="mlang" value="ja" checked> 日本語</label> <label><input type="radio" name="mlang" value="en"> English</label></p>
+<p id="mcats"></p>
+<p><input id="mq" type="search" aria-label="YouTube 検索 / Search" placeholder="YouTube 検索 / Search" style="width:60%"> <button type="button" id="msearch">検索して再生 / Search and play</button></p>
+<p><input id="murl" type="url" aria-label="YouTube URL" placeholder="または YouTube の URL を貼る / or paste a YouTube URL" style="width:60%"> <button type="button" id="mopenurl">再生 / Play URL</button></p>
+<details><summary>サイト内の自動再生の設定 / Setup for autoplay here</summary><p><small>検索結果を頭から自動で再生するには、ご自身の <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API</a> キー(無料枠あり)が必要です。キーはこのブラウザにだけ保存し、Google にだけ送ります。<br>Autoplaying search results needs your own YouTube Data API key. It stays in this browser and is sent only to Google.</small></p>
+<p><input id="mkey" type="password" autocomplete="off" aria-label="API key" placeholder="API key"> <button type="button" id="msave">保存 / Save</button> <button type="button" id="mforget">消す / Forget</button></p></details>
+<div id="mframe" style="aspect-ratio:16/9;min-height:200px;background:#000;border-radius:12px;overflow:hidden"><div id="mplayer"></div></div>
+<p><button type="button" id="mprev">⏮</button> <button type="button" id="mplay">⏯ 再生・停止 / Play</button> <button type="button" id="mnext">⏭</button>
+<label>音量 / Volume <input id="mvol" type="range" min="0" max="100" value="50" style="vertical-align:middle"></label></p>
+<p><button type="button" id="mgo">YouTube 本編に移動 / Open on YouTube</button> <a href="https://github.com/aon-co-jp/open-gtr/releases/latest">⬇ DL</a> <span id="mst" role="status"></span></p>
+</div></div>
+<style>#mz .float{position:fixed;right:8px;bottom:8px;width:280px;height:200px;min-height:200px;z-index:10;box-shadow:0 4px 16px #0008}#mz #mframe iframe{width:100%;height:100%;border:0}</style>
+<script>
+(()=>{
+const $=i=>document.getElementById(i),say=t=>$('mst').textContent=t;
+const CATS=[['般若心経','般若心経','Heart Sutra chanting'],['讃美歌','讃美歌','Christian hymns'],['歌心りえ','歌心りえ','Utagokoro Rie'],['東亜樹','東亜樹 歌','Azuma Aki singer'],['玉置浩二','玉置浩二','Koji Tamaki'],['MISIA','MISIA','MISIA'],['三田りょう','三田りょう','Ryo Mita singer']];
+const lang=()=>document.querySelector('[name=mlang]:checked').value;
+const EN={般若心経:'Heart Sutra',讃美歌:'Hymns',歌心りえ:'Utagokoro Rie',東亜樹:'Azuma Aki',玉置浩二:'Koji Tamaki',三田りょう:'Ryo Mita'};
+let player,ready,query='';
+const searchUrl=q=>'https://www.youtube.com/results?search_query='+encodeURIComponent(q);
+const stored=v=>{try{if(v===undefined)return localStorage.getItem('gtr-yt')||'';if(v)localStorage.setItem('gtr-yt',v);else localStorage.removeItem('gtr-yt');}catch(e){}return v||'';};
+let key=stored();
+function labels(){$('mcats').replaceChildren(...CATS.map(c=>{const b=document.createElement('button');b.type='button';b.textContent=lang()==='en'?(EN[c[0]]||c[0]):c[0];b.onclick=()=>search(lang()==='en'?c[2]:c[1]);return b;}),
+ (()=>{const b=document.createElement('button');b.type='button';b.textContent=lang()==='en'?'Other':'その他';b.onclick=()=>$('mq').focus();return b;})());}
+/* The YouTube player is loaded only after the first use. */
+function load(){return ready||(ready=new Promise((ok,ng)=>{window.onYouTubeIframeAPIReady=()=>{player=new YT.Player('mplayer',{host:'https://www.youtube-nocookie.com',playerVars:{playsinline:1,rel:0},events:{onReady:()=>{player.setVolume(+$('mvol').value);ok();},onError:()=>{say('この動画はここで再生できません。次へ / Cannot play here; skipping');player.nextVideo();}}});};
+ const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ready=null;ng(new Error('YouTube'));};document.head.append(s);}));}
+const quiet=()=>{const s=$('cstop');if(s)s.click();};
+async function search(q){query=q;$('mq').value=q;
+ if(!key){say('APIキーが無いので、YouTube の検索ページを開きます / No key: opening the search on YouTube');window.open(searchUrl(q),'_blank','noopener');return;}
+ say('検索中 / Searching…');
+ try{const r=await fetch('https://www.googleapis.com/youtube/v3/search?part=id&type=video&videoEmbeddable=true&maxResults=25&relevanceLanguage='+lang()+'&q='+encodeURIComponent(q)+'&key='+encodeURIComponent(key));
+  if(!r.ok)throw r.status;const ids=(await r.json()).items.map(x=>x.id.videoId).filter(Boolean);if(!ids.length){say('見つかりません / Nothing found');return;}
+  await load();quiet();player.loadPlaylist(ids);say('再生中 / Playing: '+q);
+ }catch(x){say('検索できません。APIキーを確認してください / Search failed: '+(x.message||x));}}
+async function fromUrl(){let id='',list='';try{const u=new URL($('murl').value.trim()),host=u.hostname.replace(/^(www|m|music)\./,'');
+  if(host==='youtu.be')id=u.pathname.slice(1);else if(host==='youtube.com'){id=u.searchParams.get('v')||(u.pathname.match(/^\/(shorts|live|embed)\/([\w-]+)/)||[])[2]||'';list=u.searchParams.get('list')||'';}}catch(e){}
+ if(!/^[\w-]{11}$/.test(id)&&!/^[\w-]+$/.test(list)){say('YouTube の URL を貼ってください / Paste a YouTube URL');return;}
+ try{await load();quiet();if(list)player.loadPlaylist({list,listType:'playlist'});else player.loadVideoById(id);say('再生中 / Playing');}catch(x){say('YouTube につながりません / Cannot reach YouTube');}}
+$('mbgm').onclick=()=>{$('mbox').hidden=!$('mbox').hidden;$('mbgm').setAttribute('aria-expanded',!$('mbox').hidden);if($('mbox').hidden&&player)player.pauseVideo();};
+for(const r of document.querySelectorAll('[name=mlang]'))r.onchange=labels;labels();
+$('msearch').onclick=()=>{const q=$('mq').value.trim();if(q)search(q);else say('言葉を入れてください / Type something');};
+$('mq').onkeydown=e=>{if(e.key==='Enter')$('msearch').click();};
+$('mopenurl').onclick=fromUrl;
+$('msave').onclick=()=>{const v=$('mkey').value.trim();if(!v)return;key=v;stored(v);$('mkey').value='';say('保存しました / Saved');};
+$('mforget').onclick=()=>{key='';stored('');say('消しました / Removed');};
+$('mplay').onclick=()=>{if(!player||!player.getPlayerState){say('先に曲を選んでください / Choose something first');return;}if(player.getPlayerState()===1)player.pauseVideo();else{quiet();player.playVideo();}};
+$('mprev').onclick=()=>player&&player.previousVideo&&player.previousVideo();$('mnext').onclick=()=>player&&player.nextVideo&&player.nextVideo();
+$('mvol').oninput=()=>player&&player.setVolume&&player.setVolume(+$('mvol').value);
+$('mgo').onclick=()=>{let url=query?searchUrl(query):'https://www.youtube.com/';if(player&&player.getVideoUrl){const v=player.getVideoData();if(v&&v.video_id)url=player.getVideoUrl();player.pauseVideo();}window.open(url,'_blank','noopener');};
+/* While it plays, the video follows in a corner, so the chat, files and buttons stay usable. */
+const spot=document.createElement('div');$('mframe').before(spot);
+addEventListener('scroll',()=>{const f=$('mframe'),playing=player&&player.getPlayerState&&player.getPlayerState()===1,off=spot.getBoundingClientRect().top<-100||spot.getBoundingClientRect().top>innerHeight;
+ const float=!$('mbox').hidden&&playing&&off;if(float!==f.classList.contains('float')){spot.style.height=float?f.offsetHeight+'px':'';f.classList.toggle('float',float);}},{passive:true});
+})();
+</script>
