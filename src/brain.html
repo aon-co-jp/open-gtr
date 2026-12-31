@@ -3,7 +3,7 @@
 <canvas id="spark" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
 <script>
 (()=>{
-const b=document.getElementById('brain'),c=document.getElementById('spark'),g=c.getContext('2d'),gl=b.getContext('webgl',{antialias:true});if(gl)gl.getExtension('OES_element_index_uint');
+const b=document.getElementById('brain'),c=document.getElementById('spark'),g=c.getContext('2d'),gl=b.getContext('webgl',{antialias:true,preserveDrawingBuffer:true});if(gl)gl.getExtension('OES_element_index_uint');
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* Value noise: its level lines are the sulci, so they wind like real folds. */
 const hs=(x,y,z)=>{const n=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return n-Math.floor(n);};
@@ -69,8 +69,9 @@ const N=[];while(N.length<230){const x=Math.random()*1.2-.6,y=Math.random()*1.4-
  if((x/.58)**2+((y-.12)/.62)**2+(z/1.0)**2<1)N.push([x,y,z]);}
 const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 const L=N.map((a,i)=>N.map((b,j)=>[d(a,b),j]).sort((p,q)=>p[0]-q[0]).slice(1,6).map(p=>p[1]));
-const bolts=[];function bolt(){const path=[Math.random()*N.length|0];for(let i=0;i<7;i++){const n=L[path[i]];path.push(n[Math.random()*n.length|0]);}
- return{path,age:0,life:20+Math.random()*30,hue:Math.random()<.7?190:265};}
+const bolts=[];
+function bolt(){const path=[Math.random()*N.length|0];for(let i=0;i<6;i++){const n=L[path[i]].filter(x=>x!==path[i-1]);path.push(n[Math.random()*n.length|0]);}
+ return{path,age:0,hue:Math.random()<.7?190:265};}
 let w=0,h=0,a=1.35;
 function size(){const r=Math.min(devicePixelRatio||1,2);w=c.width=b.width=c.clientWidth*r;h=c.height=b.height=c.clientHeight*r;}
 addEventListener('resize',size);size();
@@ -78,19 +79,49 @@ function proj(v){const ca=Math.cos(a),sa=Math.sin(a),x=v[0]*ca+v[2]*sa,z=-v[0]*s
  const s=Math.min(w/2.5,h/1.9)*3.6/(3.6-zz);return[w/2+x*s,h/2-y*s,zz];}
 function zap(p,q){const n=4,len=Math.hypot(q[0]-p[0],q[1]-p[1]);for(let i=1;i<=n;i++){const t=i/n,j=i<n?len*.3:0;
  g.lineTo(p[0]+(q[0]-p[0])*t+(Math.random()-.5)*j,p[1]+(q[1]-p[1])*t+(Math.random()-.5)*j);}}
+/* Synapses: every strike that lands leaves a link behind and feeds its two neurons, so the
+   network visibly grows. When it is full it fades back and learns again. */
+const links=new Map(),power=new Float32Array(N.length),rings=[];let learn=0;
+let big=null,wait=40;
+function fork(p,q,rough,out){const dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy);
+ if(len<9||rough<.02){out.push(q);return;}
+ const o=(Math.random()-.5)*len*rough,m=[(p[0]+q[0])/2-dy/len*o,(p[1]+q[1])/2+dx/len*o];fork(p,m,rough*.85,out);fork(m,q,rough*.85,out);}
+function stroke(pts,u,hue,al){g.beginPath();g.moveTo(pts[0][0],pts[0][1]);for(const q of pts)g.lineTo(q[0],q[1]);
+ for(const[wd,o,li]of[[10,.12,60],[4,.45,68],[1.4,1,94]]){g.strokeStyle=`hsla(${hue},100%,${li}%,${o*al})`;g.lineWidth=wd*u;g.stroke();}}
+function glow(q,r,al){const c2=g.createRadialGradient(q[0],q[1],0,q[0],q[1],r);c2.addColorStop(0,`rgba(235,252,255,${al})`);c2.addColorStop(.35,`rgba(80,200,255,${al*.5})`);c2.addColorStop(1,'rgba(40,120,255,0)');
+ g.fillStyle=c2;g.fillRect(q[0]-r,q[1]-r,2*r,2*r);}
+function think(u,Q){
+ learn=links.size/520;if(learn>=1){links.forEach((v,k)=>{if(Math.random()<.85)links.delete(k);});power.fill(0);}
+ g.lineCap=g.lineJoin='round';
+ /* learned connections, brighter when used more often */
+ for(const st of[1,2,3]){g.beginPath();links.forEach(v=>{if(Math.min(3,v.n)===st){g.moveTo(Q[v.i][0],Q[v.i][1]);g.lineTo(Q[v.j][0],Q[v.j][1]);}});
+  g.strokeStyle=`rgba(${60+st*45},${170+st*25},255,${.10+st*.13})`;g.lineWidth=(.5+st*.35)*u;g.stroke();}
+ for(let i=0;i<N.length;i++)if(power[i]>0){const q=Q[i],r=(2+Math.min(power[i],8)*1.1)*u;glow(q,r*2,.35+Math.min(power[i],8)*.06);}
+ /* lightning: it runs from synapse to synapse and forks */
+ const want=calm?3:8+Math.round(learn*10);while(bolts.length<want)bolts.push(bolt());
+ for(let k=bolts.length-1;k>=0;k--){const o=bolts[k];o.age++;const hop=Math.floor(o.age/(calm?9:4));
+  if(hop>=o.path.length-1){bolts.splice(k,1);continue;}
+  if(hop!==o.hop){o.hop=hop;const i=o.path[hop],j=o.path[hop+1],key=Math.min(i,j)*1000+Math.max(i,j),v=links.get(key);
+   if(v)v.n++;else links.set(key,{i,j,n:1});power[j]++;rings.push({j,t:0});}
+  for(let e=Math.max(0,hop-2);e<=hop;e++){const p=Q[o.path[e]],q=Q[o.path[e+1]],pts=[p];fork(p,q,calm?.15:.42,pts);const al=1-(hop-e)*.32;
+   stroke(pts,u,o.hue,al);
+   if(e===hop&&Math.random()<.6){const m=pts[pts.length>>1],tip=[m[0]+(Math.random()-.5)*60*u,m[1]+(Math.random()-.5)*60*u],br=[m];fork(m,tip,.5,br);stroke(br,u*.55,o.hue,.8);}}
+  glow(Q[o.path[hop+1]],20*u,.95);}
+ /* now and then a large thunderbolt joins two far parts of the brain */
+ if(!calm&&!big&&--wait<0){const i=Math.random()*N.length|0;let j=i;for(let t=0;t<12;t++){const c3=Math.random()*N.length|0;if(d(N[i],N[c3])>d(N[i],N[j]))j=c3;}big={i,j,t:0};wait=50+Math.random()*60;
+  links.set(Math.min(i,j)*1000+Math.max(i,j),{i,j,n:1});power[i]+=2;power[j]+=2;rings.push({j,t:0});}
+ if(big){const p=Q[big.i],pts=[p];fork(p,Q[big.j],.5,pts);const al=1-big.t/18;stroke(pts,u*2,200,al);
+  for(let b2=2;b2<pts.length-1;b2+=5){const m=pts[b2],br=[m];fork(m,[m[0]+(Math.random()-.5)*130*u,m[1]+(Math.random()-.5)*130*u],.5,br);stroke(br,u*.8,215,al*.8);}
+  glow(p,36*u,al);glow(Q[big.j],48*u,al);if(++big.t>16)big=null;}
+ for(let k=rings.length-1;k>=0;k--){const o=rings[k];if(++o.t>22){rings.splice(k,1);continue;}
+  const q=Q[o.j];g.beginPath();g.arc(q[0],q[1],(3+o.t)*u,0,7);g.strokeStyle=`rgba(150,230,255,${(1-o.t/22)*.7})`;g.lineWidth=1.5*u;g.stroke();}
+}
 function frame(){
  if(gl){const s=Math.min(w/2.5,h/1.9);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform1f(ua,a);gl.uniform2f(usc,2*s/w,2*s/h);
   for(const[v,e,n]of bufs){gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);for(const[i,k,o]of attrs)gl.vertexAttribPointer(i,k,gl.FLOAT,false,36,o);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,0);}}
  g.globalCompositeOperation='source-over';g.clearRect(0,0,w,h);g.globalCompositeOperation='lighter';
- const u=w/800,Q=N.map(proj);
- while(bolts.length<(calm?6:30))bolts.push(bolt());
- for(let b=bolts.length-1;b>=0;b--){const o=bolts[b];o.age++;if(o.age>o.life){bolts.splice(b,1);continue;}
-  const head=o.age/o.life*(o.path.length+2),from=Math.max(0,Math.floor(head)-3),to=Math.min(o.path.length-1,Math.floor(head));if(to<=from)continue;
-  g.beginPath();g.moveTo(Q[o.path[from]][0],Q[o.path[from]][1]);for(let i=from;i<to;i++)zap(Q[o.path[i]],Q[o.path[i+1]]);
-  for(const[wd,al,li]of[[11,.14,60],[4.5,.45,65],[1.7,1,90]]){g.strokeStyle=`hsla(${o.hue},100%,${li}%,${al})`;g.lineWidth=wd*u;g.stroke();}
-  const q=Q[o.path[to]],r=g.createRadialGradient(q[0],q[1],0,q[0],q[1],14*u);r.addColorStop(0,'rgba(220,250,255,.9)');r.addColorStop(1,'rgba(40,160,255,0)');
-  g.fillStyle=r;g.fillRect(q[0]-14*u,q[1]-14*u,28*u,28*u);}
+ think(w/800,N.map(proj));
  a+=calm?.0015:.005;requestAnimationFrame(frame);}
 frame();
 })();

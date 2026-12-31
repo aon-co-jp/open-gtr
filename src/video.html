@@ -1,0 +1,44 @@
+<h2>CG動画 / CG video</h2>
+<p><button type="button" id="rec">脳のCGを録画してダウンロード / Record the brain</button>
+<select id="sec" aria-label="seconds"><option value="5">5秒</option><option value="10" selected>10秒</option><option value="20">20秒</option></select> <span id="vs" role="status"></span></p>
+<p>言葉で指示すると、あなたの PC の AI (上のチャットで選んだモデル)が CG のプログラムを書き、動画にします。<br>Describe a scene; your local model writes the animation code and you save it as a video.</p>
+<textarea id="vp" rows="2" style="width:100%;box-sizing:border-box" aria-label="video prompt" placeholder="例: 青い銀河が回転し、流れ星が走る"></textarea>
+<p><button type="button" id="gen">AIで作る / Generate</button> <button type="button" id="run">再生 / Play</button> <button type="button" id="save">動画を保存 / Save video</button></p>
+<iframe id="fr" sandbox="allow-scripts" title="preview" style="width:100%;aspect-ratio:16/9;border:0;background:#000;border-radius:12px"></iframe>
+<details><summary>プログラム / Code (編集できます)</summary><textarea id="code" rows="10" style="width:100%;box-sizing:border-box;font-family:monospace" aria-label="code"></textarea></details>
+<p><small>作れるのは、プログラムで描く2D・簡単な3DのCGです。実写のような動画を作る AI ではありません。小さいモデルは失敗することがあります。開発向けのモデルを使い、うまくいかないときは指示を変えてもう一度試してください。</small></p>
+<script>
+(()=>{
+const $=i=>document.getElementById(i),say=t=>$('vs').textContent=t;
+const type=['video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
+function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name+(blob.type.includes('mp4')?'.mp4':'.webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+$('rec').onclick=()=>{if(!type){say('このブラウザは録画できません / Recording not supported');return;}
+ const src=[$('brain'),$('spark')],o=document.createElement('canvas'),x=o.getContext('2d'),k=Math.min(1,1280/src[0].width);o.width=src[0].width*k&~1;o.height=src[0].height*k&~1;
+ let on=true;(function copy(){x.fillStyle='#020815';x.fillRect(0,0,o.width,o.height);for(const c of src)x.drawImage(c,0,0,o.width,o.height);if(on)requestAnimationFrame(copy);})();
+ const r=new MediaRecorder(o.captureStream(30),{mimeType:type,videoBitsPerSecond:8e6}),parts=[];r.ondataavailable=e=>parts.push(e.data);
+ r.onstop=()=>{on=false;save(new Blob(parts,{type}),'open-gtr-brain');say('保存しました / Saved');$('rec').disabled=false;};
+ $('rec').disabled=true;say('録画中 / Recording…');r.start();setTimeout(()=>r.stop(),$('sec').value*1000);};
+/* Code from a model runs only inside a sandboxed frame: no access to this page and no network. */
+function page(code,seconds){const body=JSON.stringify(code).replace(/</g,'\\u003c');
+ return `<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'unsafe-eval'"><style>body{margin:0;background:#000}canvas{width:100%}</style><canvas id=c width=1280 height=720></canvas><script>
+const c=document.getElementById('c'),x=c.getContext('2d'),tell=m=>parent.postMessage(m,'*');let draw;
+try{draw=new Function('ctx','t','w','h',${body});}catch(e){tell({error:String(e)});}
+const t0=performance.now();function f(){try{x.save();draw(x,(performance.now()-t0)/1000,1280,720);x.restore();}catch(e){tell({error:String(e)});return;}requestAnimationFrame(f);}
+if(draw){f();const s=${seconds|0},type=${JSON.stringify(type||'')};if(s&&type){const r=new MediaRecorder(c.captureStream(30),{mimeType:type,videoBitsPerSecond:8e6}),p=[];r.ondataavailable=e=>p.push(e.data);r.onstop=()=>tell({video:new Blob(p,{type})});r.start();setTimeout(()=>r.stop(),s*1000);}}
+<\/script>`;}
+const play=s=>{const code=$('code').value.trim();if(!code){say('先に AI で作ってください / Generate first');return;}say(s?'録画中 / Recording…':'');$('fr').srcdoc=page(code,s);};
+addEventListener('message',e=>{if(e.source!==$('fr').contentWindow||!e.data)return;
+ if(e.data.error)say('プログラムの失敗 / Code error: '+String(e.data.error).slice(0,200));
+ else if(e.data.video instanceof Blob){save(e.data.video,'open-gtr-cg');say('保存しました / Saved');}});
+$('run').onclick=()=>play(0);$('save').onclick=()=>play(+$('sec').value);
+$('gen').onclick=async()=>{const want=$('vp').value.trim();if(!want){say('指示を書いてください / Describe the scene');return;}
+ if(!$('md').value){say('先に「Ollama に接続」を押してください / Connect to Ollama first');return;}
+ $('gen').disabled=true;say('AIが作成中 / Generating…');
+ try{const r=await fetch('http://127.0.0.1:11434/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:$('md').value,stream:false,messages:[
+  {role:'system',content:'Write only the JavaScript body of function draw(ctx,t,w,h) for a Canvas 2D animation. ctx is the context, t is seconds, w=1280, h=720. It is called every frame, so clear the canvas first and derive all motion from t (use deterministic pseudo-random, not Math.random, for positions). No function wrapper, no imports, no DOM, no network, no explanation. Answer with one javascript code block.'},
+  {role:'user',content:want}]})});
+  if(!r.ok)throw r.status;const out=(await r.json()).message.content.replace(/<think>[\s\S]*?<\/think>/g,''),m=out.match(/```(?:javascript|js)?\s*\n([\s\S]*?)```/);
+  $('code').value=(m?m[1]:out).trim();say('');play(0);
+ }catch(x){say('失敗しました / Failed: '+x);}finally{$('gen').disabled=false;}};
+})();
+</script>
