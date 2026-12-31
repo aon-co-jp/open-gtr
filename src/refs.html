@@ -1,0 +1,14 @@
+<script>
+/* Each time something is generated: search GitHub in Japanese and English, and Google too where possible.
+   Google refuses searches from a web page, so it runs through the open-gtr app on your PC, else it is a link. */
+window.gtrRefs=async(box,ja,en)=>{const stamp=box.dataset.stamp=String(Date.now());box.textContent='日本語と英語で検索中 / Searching…';
+ const link=(u,t)=>{const a=document.createElement('a');a.href=u;a.textContent=t;a.target='_blank';a.rel='noreferrer';return a;};
+ const groups=await Promise.all([['日本語',ja.slice(0,100)],['English',en.slice(0,100)]].map(async([lang,q])=>{const d=document.createElement('div'),h=document.createElement('h3'),ul=document.createElement('ul');h.textContent=lang;
+  d.append(h,link('https://www.google.com/search?q='+encodeURIComponent(q),'Google: '+q),' / ',link('https://github.com/search?type=repositories&q='+encodeURIComponent(q),'GitHub: '+q),ul);
+  const item=(u,t,x)=>{if(!/^https?:\/\//.test(u))return;const li=document.createElement('li');li.append(link(u,t),' '+(x||'').slice(0,120));ul.append(li);},note=t=>ul.append(Object.assign(document.createElement('li'),{textContent:t}));
+  try{const r=await fetch('https://api.github.com/search/repositories?per_page=5&q='+encodeURIComponent(q));if(!r.ok)throw r.status;const items=(await r.json()).items;for(const i of items)item(i.html_url,'GitHub: '+i.full_name,i.description);if(!items.length)note('GitHub 0件 / no results');}
+  catch(e){note('GitHub の自動検索は使えませんでした。上のリンクから開けます / GitHub search unavailable; use the link');}
+  try{const r=await fetch('open_gtr.Gtr/Search',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({q})});if(r.ok)for(const x of((await r.json()).results||[]).slice(0,5))item(x.link,x.title||x.link,x.snippet);}catch(e){}
+  return d;}));
+ if(box.dataset.stamp===stamp)box.replaceChildren(...groups);};
+</script>

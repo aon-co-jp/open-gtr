@@ -398,7 +398,7 @@ pub fn serve_llm(port: u16) -> Result<(), String> {
 
 /// Both pages show the same comparison of the local engines.
 fn with_engines(page: &str) -> String {
-    page.replace("<!--ENGINES-->", include_str!("engines.html")).replace("<!--BRAIN-->", include_str!("brain.html")).replace("<!--CHANT-->", include_str!("chant.html")).replace("<!--MUSIC-->", include_str!("music.html")).replace("<!--CHAT-->", include_str!("chat.html")).replace("<!--SEMI-->", include_str!("semi.html")).replace("<!--ATTACH-->", include_str!("attach.html")).replace("<!--VIDEO-->", include_str!("video.html"))
+    page.replace("<!--ENGINES-->", include_str!("engines.html")).replace("<!--BRAIN-->", include_str!("brain.html")).replace("<!--CHANT-->", include_str!("chant.html")).replace("<!--MUSIC-->", include_str!("music.html")).replace("<!--CHAT-->", include_str!("chat.html")).replace("<!--REFS-->", include_str!("refs.html")).replace("<!--SEMI-->", include_str!("semi.html")).replace("<!--ATTACH-->", include_str!("attach.html")).replace("<!--VIDEO-->", include_str!("video.html"))
 }
 
 /// Opt in only, because it replaces a program on this PC. Uses mistral.rs's own updater.
@@ -453,6 +453,11 @@ fn crash() -> poem::web::Html<&'static str> {
     poem::web::Html(include_str!("crash.html"))
 }
 
+#[handler]
+fn safety() -> poem::web::Html<String> {
+    Html(include_str!("safety.html").replace("<!--REFS-->", include_str!("refs.html")))
+}
+
 macro_rules! chant {
     ($name:ident, $file:literal) => {
         #[handler]
@@ -469,7 +474,7 @@ fn page_routes() -> Route {
         .at("/", get(guide))
         .at("/healthz", get(healthz))
         .at("/cad", get(cad))
-        .at("/crash", get(crash))
+        .at("/crash", get(crash)).at("/safety", get(safety))
         .at("/chant-m.mp3", get(chant_male))
         .at("/chant-f.mp3", get(chant_female))
         .at("/manifest.webmanifest", get(manifest))
@@ -496,7 +501,7 @@ pub fn serve(port: u16) -> Result<(), String> {
         .at("/", get(index))
         .at("/create", get(guide))
         .at("/cad", get(cad))
-        .at("/crash", get(crash))
+        .at("/crash", get(crash)).at("/safety", get(safety))
         .at("/chant-m.mp3", get(chant_male))
         .at("/chant-f.mp3", get(chant_female))
         .at("/open_gtr.Gtr/RequestCode", post(request_code))

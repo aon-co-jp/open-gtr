@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>open-gtr 耐震・衝突・排気 / Seismic, impact, exhaust</title>
+<style>body{font-family:system-ui,sans-serif;max-width:60rem;margin:0 auto;padding:12px;background:#fff;color:#111}canvas,svg{width:100%;border:1px solid #ccc;border-radius:8px;background:#fff}label{display:inline-block;margin:4px 10px 4px 0}input[type=number]{width:6em}button{padding:.5em .8em;margin:2px}table{border-collapse:collapse;max-width:100%}td,th{border:1px solid #ccc;padding:3px 6px}</style></head><body>
+<p><a href="./">← open-gtr</a> / <a href="cad">CAD図面 / CAD</a> / <a href="crash">衝突CG / Crash CG</a></p>
+<h1>耐震・衝突の安全目安と排気系の設計 / Seismic, impact and exhaust design</h1>
+<p><strong>学習と構想用の簡単な計算です。安全性や法規への適合を証明するものではありません。</strong><br>Simple concept estimates only; they certify neither safety nor legal compliance.</p>
+<p><label>設計対象 / Design <input id="what" value="自動車" list="whats"></label><datalist id="whats"><option>半導体パッケージ</option><option>電子基板</option><option>自動車</option><option>バイク</option><option>鉄道車両</option><option>航空機</option><option>ビル</option></datalist> <label>質量 kg / Mass <input id="mass" type="number" value="1500" min="0.000001" step="any"></label></p>
+
+<h2>耐震(揺れ)シミュレーター / Shaking</h2>
+<p><label>固有周期 秒 / Natural period <input id="T" type="number" value="0.5" min="0.0005" step="any"></label><label>減衰定数 % / Damping <input id="z" type="number" value="5" min="0" max="90" step="any"></label><label>地面の加速度 gal / Ground accel. <input id="ag" type="number" value="400" min="0" step="any"></label><label>揺れの周期 秒 / Shake period <input id="Tg" type="number" value="0.6" min="0.001" step="any"></label><label><input id="iso" type="checkbox"> 免震・防振ゴム(周期3倍・減衰20%)/ Isolator</label></p>
+<canvas id="qc" width="900" height="260" aria-label="response"></canvas><p id="qr" role="status"></p>
+
+<h2>衝突・落下シミュレーター / Impact and drop</h2>
+<p><label>条件 / Case <select id="kind"><option value="car">衝突(速度 km/h)/ Crash speed</option><option value="drop">落下(高さ m)/ Drop height</option></select></label><label>値 / Value <input id="v" type="number" value="50" min="0" step="any"></label><label>つぶれ・緩衝の距離 mm / Stopping distance <input id="s" type="number" value="600" min="0.001" step="any"></label></p>
+<p id="ir" role="status"></p>
+
+<h2>排気ガス対策のエンジン排気系とマフラー / Exhaust and muffler</h2>
+<p><label>燃料 / Fuel <select id="fuel"><option value="g">ガソリン / Petrol</option><option value="h">ハイブリッド / Hybrid</option><option value="d">ディーゼル / Diesel</option><option value="m">バイク / Motorcycle</option><option value="e">EV(排気なし)/ Electric</option></select></label><label>排気量 cc / Displacement <input id="cc" type="number" value="2000" min="30" max="30000"></label><label>最高回転数 rpm / Max rpm <input id="rpm" type="number" value="6500" min="1000" max="20000"></label><button id="make" type="button">自動設計して調べる / Design and search</button></p>
+<div id="ex"></div><p><button id="dsvg" type="button">⬇ SVG</button><button id="ddxf" type="button">⬇ DXF</button><button id="dcsv" type="button">⬇ CSV</button></p>
+<h3>規制値の目安(乗用車・ガソリン、g/km)/ Reference limits</h3>
+<table><tr><th></th><th>CO</th><th>HC</th><th>NOx</th><th>PM</th></tr><tr><th>日本 2018 WLTC(平均値)</th><td>1.15</td><td>0.10 (NMHC)</td><td>0.05</td><td>0.005</td></tr><tr><th>EU Euro 6</th><td>1.0</td><td>0.10 (THC)</td><td>0.06</td><td>0.0045</td></tr></table>
+<p><small>ディーゼル・バイク・トラックは基準が別です。PM は主に直噴車が対象です。最新の値は <a href="https://dieselnet.com/standards/" target="_blank" rel="noreferrer">DieselNet</a> と <a href="https://www.env.go.jp/" target="_blank" rel="noreferrer">環境省</a> で確認してください。適合の判定には認証試験が必要です。</small></p>
+
+<h2>参考資料の自動検索(日本語と英語)/ References</h2>
+<div id="refs" aria-live="polite">「自動設計して調べる」を押すと検索します / Press the button to search</div>
+<!--REFS-->
+<script>
+(()=>{
+const $=i=>document.getElementById(i),num=i=>{const e=$(i),x=Number(e.value),a=e.min===''?-1e12:Number(e.min),b=e.max===''?1e12:Number(e.max);return Math.min(b,Math.max(a,Number.isFinite(x)?x:a));},f=(x,d=2)=>Number(x.toPrecision(d+1)).toLocaleString();
+/* one mass on a spring and damper, shaken by a sine that builds up and dies away (Newmark, average acceleration) */
+function shake(){let T=num('T'),z=num('z')/100;if($('iso').checked){T*=3;z=Math.max(z,.2);}const A=num('ag')/100,Tg=num('Tg'),len=Math.max(T,Tg)*20,dt=Math.min(T,Tg)/50,n=Math.min(200000,Math.ceil(len/dt)),h=len/n,w=2*Math.PI/T,c=2*z*w,k=w*w;
+ const ground=t=>A*Math.sin(2*Math.PI*t/Tg)*Math.sin(Math.PI*t/len)**2;let u=0,v=0,a=0,pu=0,pa=0;const g=$('qc').getContext('2d'),W=900,H=260,xs=[],gs=[];
+ for(let i=1;i<=n;i++){const t=i*h,ag=ground(t),keff=k+2*c/h+4/h/h,p=-ag+(4*u/h/h+4*v/h+a)+c*(2*u/h+v),un=p/keff,vn=2*(un-u)/h-v,an=4*(un-u)/h/h-4*v/h-a;u=un;v=vn;a=an;pu=Math.max(pu,Math.abs(u));pa=Math.max(pa,Math.abs(a+ag));if(i%Math.max(1,n/W|0)===0){xs.push(a+ag);gs.push(ag);}}
+ g.clearRect(0,0,W,H);const m=Math.max(pa,A,1e-9);for(const[d,col]of[[gs,'#999'],[xs,'#d33']]){g.strokeStyle=col;g.beginPath();d.forEach((y,i)=>g.lineTo(i/(d.length-1)*W,H/2-y/m*H*.45));g.stroke();}
+ $('qr').textContent='灰=地面、赤=対象 / grey ground, red design — 最大加速度 / peak accel. '+f(pa*100)+' gal ('+f(pa/9.81)+' G)、最大の変形 / peak displacement '+f(pu*1000)+' mm、力 / force '+f(pa*num('mass')/1000)+' kN';}
+function impact(){const drop=$('kind').value==='drop',x=num('v'),v=drop?Math.sqrt(2*9.81*x):x/3.6,d=num('s')/1000,a=v*v/2/d;
+ $('ir').textContent='衝突時の速度 / speed '+f(v)+' m/s、平均減速度 / mean deceleration '+f(a/9.81)+' G(ピークはおよそ2倍 / peak about '+f(2*a/9.81)+' G)、平均の力 / mean force '+f(num('mass')*a/1000)+' kN、エネルギー / energy '+f(num('mass')*v*v/2)+' J';}
+/* rule of thumb sizes from displacement and gas flow */
+let parts=[],rows=[];
+function exhaust(){const fuel=$('fuel').value,vd=num('cc')/1000,rpm=num('rpm');
+ if(fuel==='e'){parts=[];rows=[];$('ex').textContent='EV は排気ガスを出さないので、排気系とマフラーはありません / No exhaust on an EV';return;}
+ const q=vd/1000/2*rpm/60*.9*(fuel==='d'?2:2.7),dia=Math.sqrt(4*q/Math.PI/75)*1000,L=x=>f(x)+' L';
+ const chain={g:[['三元触媒 / TWC',1],['GPF(粒子フィルター)',1.2],['サブマフラー / Resonator',3],['マフラー / Muffler',10]],h:[['電気加熱式三元触媒 / Heated TWC',1.1],['GPF(粒子フィルター)',1.2],['排熱回収器 / Heat recovery',1.5],['マフラー / Muffler',10]],d:[['酸化触媒 / DOC',.8],['DPF(粒子フィルター)',1.7],['尿素SCR / Urea SCR',2],['アンモニア除去触媒 / ASC',.5],['マフラー / Muffler',8]],m:[['三元触媒 / TWC',.6],['マフラー / Muffler',5]]}[fuel];
+ parts=[['エキマニ / Manifold',null],...chain,['テールパイプ / Tail pipe',null]].map(([n,k])=>({n,vol:k&&k*vd,len:k?Math.max(120,Math.cbrt(4*k*vd/1000/Math.PI*4)*1000):300,d:k?Math.max(dia,Math.cbrt(4*k*vd/1000/Math.PI/2)*1000):dia}));
+ rows=parts.map(p=>[p.n,p.vol?p.vol.toFixed(2):'',Math.round(p.d),Math.round(p.len)]);
+ const t=document.createElement('table');for(const r of[['部品 / Part','容量 L','直径 mm','長さ mm'],...rows]){const tr=t.insertRow();for(const x of r)tr.insertCell().textContent=x;}
+ const note=document.createElement('p');note.textContent='最大排気流量の目安 / peak gas flow '+f(q*1000)+' L/s、基本の配管径 / pipe '+Math.round(dia)+' mm。'+(fuel==='d'?' 空燃比制御・EGR・尿素タンクも必要です。':' O2/A-F センサーによる空燃比の制御も必要です。');
+ const d=document.createElement('div');d.innerHTML=svg();$('ex').replaceChildren(d,t,note);}
+const boxes=()=>{let x=20;return parts.map(p=>{const b={x,w:p.len,h:p.d,n:p.n};x+=p.len+60;return b;});};
+function svg(){const b=boxes(),W=b.at(-1).x+b.at(-1).w+20,H=Math.max(...b.map(x=>x.h))+160,y=H/2;return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'"><line x1="0" y1="'+y+'" x2="'+W+'" y2="'+y+'" stroke="#888" stroke-width="'+parts[0].d*.6+'"/>'+b.map((p,i)=>'<rect x="'+p.x+'" y="'+(y-p.h/2)+'" width="'+p.w+'" height="'+p.h+'" rx="12" fill="#cfe3f5" stroke="#123" stroke-width="3"/><text x="'+(p.x+p.w/2)+'" y="'+(i%2?H-20:40)+'" text-anchor="middle" font-size="32">'+p.n.split(' / ')[0]+'</text>').join('')+'</svg>';}
+function dxf(){const out=['0','SECTION','2','ENTITIES'],line=(x1,y1,x2,y2)=>out.push('0','LINE','8','EXHAUST','10',x1,'20',y1,'11',x2,'21',y2);
+ const b=boxes();b.forEach((p,i)=>{const t=p.h/2,r=p.x+p.w;line(p.x,-t,r,-t);line(r,-t,r,t);line(r,t,p.x,t);line(p.x,t,p.x,-t);if(i)line(p.x-60,0,p.x,0);});out.push('0','ENDSEC','0','EOF');return out.join('\n')+'\n';}
+const save=(text,type,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);};
+$('dsvg').onclick=()=>parts.length&&save(svg(),'image/svg+xml','exhaust.svg');
+$('ddxf').onclick=()=>parts.length&&save(dxf(),'application/dxf','exhaust.dxf');
+$('dcsv').onclick=()=>rows.length&&save('\ufeffpart,volume_L,diameter_mm,length_mm\n'+rows.map(r=>r.join(',')).join('\n')+'\n','text/csv','exhaust.csv');
+for(const i of['T','z','ag','Tg','iso','mass'])$(i).oninput=()=>{shake();impact();};
+for(const i of['kind','v','s'])$(i).oninput=impact;
+for(const i of['fuel','cc','rpm'])$(i).onchange=exhaust;
+$('make').onclick=()=>{shake();impact();exhaust();const w=$('what').value.trim()||'設計',ex=$('fuel').value==='e'?'':' 排気ガス規制 マフラー';gtrRefs($('refs'),w+' 耐震 衝突安全 シミュレーション'+ex,'vibration crash simulation '+($('fuel').value==='e'?'':'exhaust emission muffler'));};
+/* opened from a drawing: ?what=…&mass=… */
+const q=new URLSearchParams(location.search);for(const i of['what','mass'])if(q.get(i))$(i).value=q.get(i).slice(0,60);
+shake();impact();exhaust();
+})();
+</script>
+</body></html>
