@@ -16,8 +16,9 @@ def route(text):
     if not blocks:
         raise SystemExit("no [[domain]] entries: nothing changed")
     db_uri = field(blocks[0], "db_uri") or ""
-    if not any(field(b, "host") == HOST and field(b, "path_prefix") is None for b in blocks):
-        blocks.append(f'host = "{HOST}"\nbackend = "open_runo"\nbackend_addr = "{ADDR}"\ndb_uri = "{db_uri}"\n')
+    for host in (HOST, "www." + HOST):
+        if not any(field(b, "host") == host and field(b, "path_prefix") is None for b in blocks):
+            blocks.append(f'host = "{host}"\nbackend = "open_runo"\nbackend_addr = "{ADDR}"\ndb_uri = "{db_uri}"\n')
     return head + "".join("[[domain]]\n" + b.rstrip("\n") + "\n\n" for b in blocks)
 
 
