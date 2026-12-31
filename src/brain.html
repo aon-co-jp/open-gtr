@@ -3,7 +3,7 @@
 <canvas id="spark" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
 <script>
 (()=>{
-const b=document.getElementById('brain'),c=document.getElementById('spark'),g=c.getContext('2d'),gl=b.getContext('webgl',{antialias:true});
+const b=document.getElementById('brain'),c=document.getElementById('spark'),g=c.getContext('2d'),gl=b.getContext('webgl',{antialias:true});if(gl)gl.getExtension('OES_element_index_uint');
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* Value noise: its level lines are the sulci, so they wind like real folds. */
 const hs=(x,y,z)=>{const n=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return n-Math.floor(n);};
@@ -21,19 +21,19 @@ function surface(R,C,f){const P=[],F=[];for(let i=0;i<=R;i++)for(let j=0;j<=C;j+
  for(let i=0;i<=R;i++){const x=N[i*W],y=N[i*W+C];for(let m=0;m<3;m++)x[m]=y[m]=x[m]+y[m];}
  const D=[];P.forEach((p,k)=>{const n=N[k],l=Math.hypot(...n)||1;D.push(...p,n[0]/l,n[1]/l,n[2]/l,F[k],(k%W)/C,Math.floor(k/W)/R);});
  meshes.push([D,I]);}
-for(const side of[-1,1])surface(208,300,(t,p)=>{const x=Math.sin(t)*Math.cos(p),y=Math.cos(t),z=Math.sin(t)*Math.sin(p);
+for(const side of[-1,1])surface(320,440,(t,p)=>{const x=Math.sin(t)*Math.cos(p),y=Math.cos(t),z=Math.sin(t)*Math.sin(p);
  let X=x*.56;const inner=side*X<0;if(inner)X*=.08;
  let Y=y*(y<0?.42:.70)+.14,Z=z*1.06*(1-.10*Math.max(0,y)*Math.max(0,-z));
  const temporal=Math.exp(-(((z-.12)/.42)**2))*Math.max(0,-y)*Math.abs(x);Y-=.30*temporal;X+=side*.07*temporal;X+=side*.062;
- const wx=X+.17*noise(X*3+7,Y*3,Z*3),wy=Y+.17*noise(X*3,Y*3+9,Z*3),wz=Z+.17*noise(X*3,Y*3,Z*3+5);
+ const wx=X+.13*noise(X*4+7,Y*4,Z*4),wy=Y+.13*noise(X*4,Y*4+9,Z*4),wz=Z+.13*noise(X*4,Y*4,Z*4+5);
  /* sulci = level lines of warped noise. Dividing by the slope gives grooves of even width, as on a real cortex. */
- const nz=(i,j,k)=>noise(i*9.6+3,j*11,k*8.4),e=.012,v0=nz(wx,wy,wz),slope=Math.hypot(nz(wx+e,wy,wz)-v0,nz(wx,wy+e,wz)-v0,nz(wx,wy,wz+e)-v0)/e;
- let f=Math.abs(v0)/Math.max(slope,3.3);
+ const nz=(i,j,k)=>noise(i*13+3,j*15,k*11.5),e=.012,v0=nz(wx,wy,wz),slope=Math.hypot(nz(wx+e,wy,wz)-v0,nz(wx,wy+e,wz)-v0,nz(wx,wy,wz+e)-v0)/e;
+ let f=Math.abs(v0)/Math.max(slope,4.5);
  /* two landmarks: the lateral (Sylvian) fissure and the central sulcus */
  const lat=inner?0:Math.exp(-(((Y-(-.08-.30*(Z-.25)))/.05)**2))*fade(.75,.45,Z)*fade(-.5,-.2,Z)*fade(.25,.5,Math.abs(x));
  const central=Math.exp(-(((Z-.02-.45*(Y-.5)-.04*Math.sin(Y*22))/.022)**2))*fade(.05,.25,Y);
- f=Math.max(0,Math.min(f,.045*(1-1.1*Math.max(lat,central))));
- const g1=Math.min(1,f/.036),d=.915+.095*Math.sqrt(g1*(2-g1))-.045*lat+.004*noise(X*26,Y*26,Z*26);
+ f=Math.max(0,Math.min(f,.033*(1-1.1*Math.max(lat,central))));
+ const g1=Math.min(1,f/.027),d=.92+.088*Math.sqrt(g1*(2-g1))-.045*lat+.004*noise(X*26,Y*26,Z*26);
  return[X*d,(Y-.14)*d+.14,Z*d,g1];});
 surface(90,80,(t,p)=>{const stripe=Math.abs(Math.sin(t*19+1.5*noise(p*2,t*3,0))),r=.94+.06*fade(0,.6,stripe);
  return[.56*r*Math.sin(t)*Math.cos(p),.25*r*Math.cos(t)-.43,.36*r*Math.sin(t)*Math.sin(p)-.66,stripe*.6];});
@@ -45,14 +45,14 @@ if(gl){const sh=(type,src)=>{const o=gl.createShader(type);gl.shaderSource(o,src
  void main(){vec3 r=rot(p);float w=(3.6-r.z)/3.6;vn=rot(n);vf=f;vq=q;gl_Position=vec4(r.xy*sc,-r.z*.4*w,w);}`));
  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 vn;varying float vf;varying vec2 vq;
  void main(){vec3 n=normalize(vn);float lit=max(dot(n,normalize(vec3(-.45,.6,.65))),0.),rim=pow(1.-abs(n.z),2.5);
- float body=smoothstep(.05,.75,vf);vec3 col=mix(vec3(.004,.03,.09),vec3(.02,.27,.50),body)*(.35+.95*lit);
+ float body=smoothstep(.05,.75,vf);vec3 col=mix(vec3(.0,.012,.045),vec3(.02,.27,.50),body)*(.35+.95*lit);
  col+=vec3(.20,.85,1.)*(1.-smoothstep(.05,.2,abs(vf-.28)))*(.12+.28*lit);col+=vec3(.35,.75,1.)*pow(max(dot(n,normalize(vec3(-.25,.35,.9))),0.),24.)*.3*body;
  vec2 m=abs(fract(vq*vec2(64.,48.))-.5);float wire=smoothstep(.43,.5,max(m.x,m.y));
  col+=vec3(.10,.55,.95)*wire*.16+vec3(.1,.6,1.)*rim*.55;gl_FragColor=vec4(col,1.);}`));
  gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
  var ua=gl.getUniformLocation(pr,'a'),usc=gl.getUniformLocation(pr,'sc');
  var bufs=meshes.map(([D,I])=>{const v=gl.createBuffer(),e=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(D),gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(I),gl.STATIC_DRAW);return[v,e,I.length];});
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(I),gl.STATIC_DRAW);return[v,e,I.length];});
  var attrs=[['p',3,0],['n',3,12],['f',1,24],['q',2,28]].map(([k,s,o])=>{const i=gl.getAttribLocation(pr,k);gl.enableVertexAttribArray(i);return[i,s,o];});}
 const N=[];while(N.length<230){const x=Math.random()*1.2-.6,y=Math.random()*1.4-.55,z=Math.random()*2-1;
  if((x/.58)**2+((y-.12)/.62)**2+(z/1.0)**2<1)N.push([x,y,z]);}
@@ -70,7 +70,7 @@ function zap(p,q){const n=4,len=Math.hypot(q[0]-p[0],q[1]-p[1]);for(let i=1;i<=n
 function frame(){
  if(gl){const s=Math.min(w/2.5,h/1.9);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform1f(ua,a);gl.uniform2f(usc,2*s/w,2*s/h);
-  for(const[v,e,n]of bufs){gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);for(const[i,k,o]of attrs)gl.vertexAttribPointer(i,k,gl.FLOAT,false,36,o);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0);}}
+  for(const[v,e,n]of bufs){gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e);for(const[i,k,o]of attrs)gl.vertexAttribPointer(i,k,gl.FLOAT,false,36,o);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,0);}}
  g.globalCompositeOperation='source-over';g.clearRect(0,0,w,h);g.globalCompositeOperation='lighter';
  const u=w/800,Q=N.map(proj);
  while(bolts.length<(calm?6:30))bolts.push(bolt());
