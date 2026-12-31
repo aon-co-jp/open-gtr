@@ -27,7 +27,7 @@
 |---|---|---|
 | VersionLessAPI | `open-runo-versionless-api`(名前変更・既定値・非推奨) | 部品あり。`llm/` には未接続 |
 | 呼び出し方式 | Connect(POST + JSON)、`open-runo-connect-*` | `llm/` は Connect 形式。部品への置き換えは未実施 |
-| Cosmo有料版の互換 | `open-runo-scim`(SCIM 2.0)、`open-runo-federation` | 部品あり(federation は簡易版)。SSO(OIDC)の専用部品は見当たらず未実装扱い |
+| Cosmo有料版の互換 | `open-runo-scim`(SCIM 2.0)、`open-runo-federation` | 部品あり(federation は簡易版)。SSO は `open-runo-sso`(2026-12-31 新規、通信と画面は未接続) |
 | Tauri互換 | `open-runo-openapi` の invoke 定義・TypeScript クライアント出力 | 未接続 |
 | WASM | ブラウザー側の軽い処理だけ(入力の検査、画像の前処理など) | 未実装。AIの推論はサーバーか利用者のPC |
 
