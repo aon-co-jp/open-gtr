@@ -25,6 +25,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\target\release\gtr.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+; open-sandbox (needs Python 3.10+)
+Source: "..\sandbox\*"; DestDir: "{app}\sandbox"; Excludes: "__pycache__,tests"; Flags: ignoreversion recursesubdirs
 [Icons]
 ; gtr makes "models" in its working folder, so it starts in the user's documents.
 Name: "{autoprograms}\open-gtr"; Filename: "{app}\gtr.exe"; WorkingDir: "{userdocs}"

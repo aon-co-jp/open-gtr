@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "open-sandbox"
+version = "0.2.0"
+description = "Cross-platform isolated plugin sessions using Windows AppContainer or Linux bubblewrap"
+requires-python = ">=3.10"
+readme = "README.md"
+license = {file = "LICENSE"}
+
+[project.scripts]
+open-sandbox = "open_sandbox.diagnostics:main"
+
+[tool.setuptools]
+package-dir = {"" = "."}
+packages = ["open_sandbox"]
+
+[tool.setuptools.package-data]
+open_sandbox = ["diagnose-windows.ps1"]

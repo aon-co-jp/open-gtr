@@ -2,7 +2,7 @@ name: release
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'assets/**', 'android/**', 'installer/**', 'vscode/**', 'Cargo.*', '.github/workflows/release.yml']
+    paths: ['src/**', 'assets/**', 'android/**', 'installer/**', 'vscode/**', 'sandbox/**', 'Cargo.*', '.github/workflows/release.yml']
     tags: ['v*']
 permissions:
   contents: read
@@ -63,6 +63,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: mkdir dist && cd vscode && npx --yes @vscode/vsce@3 package --skip-license -o ../dist/open-gtr-vscode.vsix
+      - run: zip -qr dist/open-gtr-sandbox.zip sandbox -x '*__pycache__*'
+      - run: zip -qr dist/open-gtr-sandbox.zip sandbox -x '*__pycache__*'
       - uses: actions/upload-artifact@v4
         with:
           name: vscode

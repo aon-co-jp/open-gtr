@@ -23,3 +23,4 @@
 - 2026-12-31 追記: 「作る」欄に添付・貼り付け・URL 読み込みと、図の JPG/PDF 保存を追加。ローカル版は /create。 / The Make section takes attachments, pasted text and URLs, and saves drawings as JPG/PDF too; at /create in the local app.
 - 2026-12-31 追記: VS Code 拡張(vscode/)。複数の作業フォルダ・ファイルをマウスか入力で指定し、ローカル Ollama で作成、確認して書き込む。秘密らしいファイルは読み書きしない。実物の VS Code では未確認。 / VS Code extension: several folders and files (pick or type), local Ollama, asks before writing, skips likely secrets. Not tried in a real VS Code.
 - 2026-12-31 追記: VS Code 拡張(vscode/、複数フォルダー・ファイル、色で範囲指定、Ollama)と、画面のチャットのフォルダー添付を追加。拡張は VS Code 上では未確認。 / Added a VS Code extension (vscode/) and folder attach in the web chat. The extension has not been run inside VS Code.
+- 2026-12-31 追記: open-sandbox(sandbox/、PC の open-sandbox から取り込み)を同梱し、安全な作業の説明を追加。試験36件は Linux で成功。Windows の隔離は未検証。 / Bundled open-sandbox (sandbox/) with a note on working safely. 36 tests pass on Linux; Windows isolation is unverified.
