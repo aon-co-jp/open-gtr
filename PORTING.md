@@ -35,3 +35,4 @@
 - 2026-12-31 追記: /safety(耐震・衝突落下の目安、排気系とマフラーの自動設計)と、生成時の日英検索(GitHubは自動、Googleはリンクか PC アプリ経由)。 / Added /safety and JA/EN reference search on generation.
 - 2026-12-31 追記: ロータリーエンジン(図面と排気系)、ハイオク、ディーゼルハイブリッドを追加。 / Added rotary engine (CAD and exhaust), premium petrol and diesel hybrid.
 - 2026-12-31 追記: 車両CADに気筒数・排気量・燃料・2WD/4WD・8輪・トラック/バス・2台連結・自動運転センサー配置を追加。 / Vehicle CAD: cylinders, displacement, fuel, drive, eight wheels, trucks and buses, coupled units, automated driving sensor layout.
+- 2026-12-31 追記: ドア(なし・1〜6・前開き・スライド・ガルウィング)を指定可能に。 / Door options added.
