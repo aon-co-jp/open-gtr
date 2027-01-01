@@ -33,6 +33,11 @@ fn tail(bytes: &[u8]) -> String {
     s.chars().skip(skip).collect()
 }
 
+/// WSL often puts the Windows npm on PATH. It cannot run scripts in a Linux folder.
+fn windows_npm(path: &std::ffi::OsStr) -> bool {
+    !cfg!(windows) && std::env::split_paths(path).map(|d| d.join("npm")).find(|p| p.is_file()).is_some_and(|p| p.starts_with("/mnt/"))
+}
+
 /// Ok when every step passes, otherwise the failing command and the end of its output.
 pub fn check(dir: &Path) -> Result<Result<(), String>, String> {
     let steps = steps(dir);
@@ -40,6 +45,9 @@ pub fn check(dir: &Path) -> Result<Result<(), String>, String> {
         return Err("no Cargo.toml, package.json, pyproject.toml, requirements.txt or go.mod here".into());
     }
     for (program, args) in steps {
+        if program == "npm" && std::env::var_os("PATH").is_some_and(|p| windows_npm(&p)) {
+            return Err("this npm is the Windows one and cannot test a Linux folder; install Node.js inside WSL".into());
+        }
         println!("gtr: {program} {}", args.join(" "));
         let out = Command::new(program)
             .args(args)
@@ -101,7 +109,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let d = temp("fix");
         std::fs::write(d.join("package.json"), r#"{"scripts":{"test":"test -f fixed"}}"#).unwrap();
-        if Command::new("npm").arg("--version").output().is_err() {
+        if Command::new("npm").arg("--version").output().is_err() || std::env::var_os("PATH").is_some_and(|p| windows_npm(&p)) {
             return;
         }
         let script = |name: &str, body: &str| {
