@@ -7,6 +7,7 @@ mod compat;
 mod convert;
 mod link;
 mod llm;
+mod maid;
 mod plan;
 mod plugins;
 mod research;

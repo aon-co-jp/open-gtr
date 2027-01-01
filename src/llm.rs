@@ -134,6 +134,7 @@ pub fn handle(method: &str, request: &Value) -> Result<Value, (bool, String)> {
     let bad = |e: String| (true, e);
     let down = |e: String| (false, e);
     match method {
+        "MaidInfo" => crate::maid::handle(request),
         "GenerateQwen" => {
             let prompt = text(request, "prompt", 20_000).map_err(bad)?;
             let max = request["max_new_tokens"].as_u64().unwrap_or(128).clamp(1, 4096);
