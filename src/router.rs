@@ -72,12 +72,14 @@ fn forward(backends: &[Backend], body: &str) -> (u16, String) {
 #[handler]
 async fn complete(body: Body, Data(backends): Data<&Arc<Vec<Backend>>>) -> Response {
     let backends = backends.clone();
-    let (code, text) = match body.into_string_limit(MAX_BODY).await {
-        Ok(body) => tokio::task::spawn_blocking(move || forward(&backends, &body))
-            .await
-            .unwrap_or((500, String::new())),
-        Err(_) => (413, String::new()),
+    let bytes = match body.into_bytes_limit(MAX_BODY).await {
+        Ok(bytes) => bytes,
+        Err(_) => return Response::builder().status(StatusCode::PAYLOAD_TOO_LARGE).finish(),
     };
+    let request: String = String::from_utf8_lossy(&bytes).into_owned();
+    let (code, text): (u16, String) = tokio::task::spawn_blocking(move || forward(&backends, &request))
+        .await
+        .unwrap_or((500, String::new()));
     Response::builder()
         .status(StatusCode::from_u16(code).unwrap_or(StatusCode::BAD_GATEWAY))
         .content_type("application/json")
