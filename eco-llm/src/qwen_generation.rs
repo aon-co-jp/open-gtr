@@ -74,6 +74,10 @@ pub fn select_qwen_model(dir: PathBuf) -> Result<()> {
 }
 
 /// 現在アクティブなQwenモデルのロード元ディレクトリ(未選択なら`None`)。
+pub fn unload() {
+    *ACTIVE_QWEN.write().expect("qwen active model lock poisoned") = None;
+}
+
 pub fn active_qwen_model_dir() -> Option<PathBuf> {
     ACTIVE_QWEN.read().expect("qwen active model lock poisoned").as_ref().map(|l| l.dir.clone())
 }
@@ -92,6 +96,21 @@ pub fn generate(device: &Arc<dyn GpuDevice>, prompt: &str, max_new_tokens: usize
         .generate_with_repetition_penalty(device, &prompt_ids, max_new_tokens, crate::generation::default_repetition_penalty())
         .context("QwenModel::generate_with_repetition_penalty failed")?;
     loaded.tokenizer.decode(&generated).context("tokenizer decode failed")
+}
+
+/// 会話形式(ChatML)で1往復だけ返す。区切り `<|im_end|>` が出たら止める。
+pub fn chat(device: &Arc<dyn GpuDevice>, user: &str, max_new_tokens: usize) -> Result<String> {
+    let loaded = ACTIVE_QWEN.read().expect("qwen active model lock poisoned").clone().context("no Qwen model is currently selected")?;
+    // 利用者の文に区切り記号を混ぜて役割を偽れないようにする。
+    let user = user.replace("<|", "< |");
+    let prompt = format!("<|im_start|>system\nあなたは親切な日本語のアシスタントです。日本語で、短く正確に答えてください。<|im_end|>\n<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n");
+    let ids = loaded.tokenizer.encode(&prompt).context("tokenizer encode failed")?;
+    let mut stop = Vec::new();
+    for mark in ["<|im_end|>", "<|endoftext|>"] {
+        stop.extend(loaded.tokenizer.encode(mark).context("tokenizer encode failed")?.first().copied());
+    }
+    let out = loaded.model.generate_until(device, &ids, max_new_tokens, 1.1, &stop).context("QwenModel::generate_until failed")?;
+    loaded.tokenizer.decode(&out).context("tokenizer decode failed")
 }
 
 /// 文脈 `prefix` のあとに各 `conts[i]` が続く対数尤度(アクティブな Qwen モデル、バッチ prefill)。

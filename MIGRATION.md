@@ -19,3 +19,9 @@
 - 除外: ビルド済みインストーラー2個、`android/local.properties`。
 - VPS の systemd 設定を `eco-llm/deploy/vps/` に保存。
 - `eco-llm/.github/workflows/` はこの位置では動かない(CI は未移設)。`gtr` への統合も未実施。
+
+## 2027-01-01 eco-llm の省資源化と自動チューニング
+- 端末の性能を測り、入る中で一番大きいモデルを日本語テストで選ぶ。毎朝4時(日本時間)に新しい LLM を6言語で調査し、再テストする(`ECO_AUTOTUNE=1`、取得は `ECO_AUTOTUNE_DOWNLOAD=1`)。
+- 自動導入は信頼する公開元・Apache-2.0/MIT・qwen2 形式だけ。
+- PC 実測(3コア): 0.5B は返答約3秒、1.5B INT8 は毎秒約1.7文字で合格。VPS では未実測。
+- Python 版の実験(experiments/pyserver)は中止のため削除。

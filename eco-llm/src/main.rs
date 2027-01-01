@@ -67,6 +67,7 @@ mod ocr_glyph;
 mod ocr_data;
 mod transcribe;
 mod api_docs;
+mod eco_tune;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -2556,6 +2557,9 @@ async fn select_qwen_model_http(req: Request) -> Response {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct GenerateQwenRequest {
     prompt: String,
+    /// 真なら `prompt` を利用者の発言として会話形式で返答する。
+    #[serde(default)]
+    chat: bool,
     #[serde(default = "default_max_new_tokens")]
     max_new_tokens: usize,
 }
@@ -2580,7 +2584,7 @@ async fn generate_qwen(req: Request, device: Arc<dyn GpuDevice>) -> Response {
         Ok(v) => v,
         Err(resp) => return resp,
     };
-    let result = tokio::task::spawn_blocking(move || qwen_generation::generate(&device, &body.prompt, body.max_new_tokens)).await;
+    let result = tokio::task::spawn_blocking(move || if body.chat { qwen_generation::chat(&device, &body.prompt, body.max_new_tokens) } else { qwen_generation::generate(&device, &body.prompt, body.max_new_tokens) }).await;
     match result {
         Ok(Ok(text)) => json_response(StatusCode::OK, &GenerateQwenResponse { text, engine: "qwen2-gqa-rope-rmsnorm-swiglu-greedy-decode-v0-open-cuda-llm-cpu" }),
         Ok(Err(e)) => json_response(StatusCode::BAD_REQUEST, &GenerateQwenErrorResponse { error: format!("{e:#}") }),
@@ -4048,6 +4052,7 @@ async fn main() -> anyhow::Result<()> {
     let classify_traffic_registry = Arc::clone(&registry);
     let generate_pool = Arc::clone(&device_pool);
     let generate_qwen_pool = Arc::clone(&device_pool);
+    eco_tune::spawn(device_pool.next_device());
     let ocr_correct_pool = Arc::clone(&device_pool);
     let ocr_fill_pool = Arc::clone(&device_pool);
     let ocr_propose_pool = Arc::clone(&device_pool);
@@ -4228,6 +4233,8 @@ async fn main() -> anyhow::Result<()> {
         .at(&connect::path("ModelsInstall"), cx_post(handler_fn(|req, _p| Box::pin(install_model(req)))))
 
         .at(&connect::path("ModelsSelect"), cx_post(handler_fn(|req, _p| Box::pin(select_model(req)))))
+
+        .at(&connect::path("AutoTuneStatus"), cx_get(plain(|| Box::pin(async { json_response(StatusCode::OK, &eco_tune::status()) })), None))
 
         .at(&connect::path("QwenCatalog"), cx_get(plain(|| Box::pin(list_qwen_catalog())), None))
 
