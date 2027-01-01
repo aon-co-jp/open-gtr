@@ -1,0 +1,21 @@
+[Unit]
+Description=aruaru-search (Rust製の自前メタ検索・APIキー不要)
+After=network-online.target
+Wants=network-online.target
+# aruaru-llm とセットで動かす(検索の第一候補として使われ、壊れた検索元の自動保守は aruaru-llm の AI を使う)
+PartOf=aruaru-llm.service
+
+[Service]
+WorkingDirectory=/root/repository/aruaru-search
+ExecStart=/root/repository/aruaru-search/target/release/aruaru-search
+Environment=ARUARU_SEARCH_BIND=127.0.0.1:4610
+Environment=ARUARU_SEARCH_DATA_DIR=/root/repository/aruaru-search/data
+Environment=ARUARU_LLM_URL=http://127.0.0.1:4600
+# git の認証(credential store)を見つけるため。設定・保守履歴の保存先(GitHub の非公開リポジトリ)は、drop-in で
+# Environment=ARUARU_SEARCH_ARCHIVE_REPO=https://github.com/OWNER/PRIVATE-ARCHIVE.git を足す
+Environment=HOME=/root
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,5 +1,5 @@
 # aruaru-llm からの移植状況(2026-12-31)
-- [x] コードを `llm/` にコピー(84機能すべて。コミット 74b59d5)
+- [x] コードを `eco-llm/` にコピー(84機能すべて。コミット 74b59d5)
 - [x] コピー先で `cargo check --locked` 成功
 - [x] `cargo test`(PC、198件成功・4件対象外)
 - [x] パソコンでリリースビルド(a2d9397、F:\sandbox\llm-deploy\aruaru-llm)
@@ -13,3 +13,9 @@
 - 古いバイナリー: /root/repository/aruaru-llm/target/release/aruaru-llm.prev-20261231185514
 - 直後の空きメモリーは約81MB(起動直後の値)。大きいモデルはこの VPS では動かせない。
 
+
+## 2027-01-01 eco-llm(残りのファイルも移植)
+- `llm/` を `eco-llm/` に改名。aruaru-llm(74b59d5)の170ファイル中167を収録。
+- 除外: ビルド済みインストーラー2個、`android/local.properties`。
+- VPS の systemd 設定を `eco-llm/deploy/vps/` に保存。
+- `eco-llm/.github/workflows/` はこの位置では動かない(CI は未移設)。`gtr` への統合も未実施。

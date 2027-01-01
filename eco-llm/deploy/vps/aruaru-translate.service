@@ -1,0 +1,15 @@
+[Unit]
+Description=aruaru-llm translate worker (M2M100 418M int8, CTranslate2, MIT) - loopback only
+After=network.target
+
+[Service]
+Environment=ARUARU_TRANSLATE_MODEL_DIR=/root/translate-worker/m2m100-418m
+Environment=ARUARU_TRANSLATE_ADDR=127.0.0.1:4620
+Environment=ARUARU_TRANSLATE_THREADS=2
+ExecStart=/root/translate-worker/translate-worker
+MemoryMax=900M
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
