@@ -22,6 +22,8 @@ pub struct Auth {
     sessions: Mutex<HashMap<String, Instant>>,
     /// Cookie name, so that the administrator session does not replace the user one.
     cookie: &'static str,
+    /// Any address may ask for a code (the public chat).
+    open: bool,
 }
 
 fn normal(email: &str) -> String {
@@ -47,6 +49,27 @@ impl Auth {
         Auth { cookie: "gtr_admin", ..Auth::new(list) }
     }
 
+    /// The public chat: no account, any address can receive a code.
+    pub fn anyone() -> Self {
+        Auth { cookie: "gtr_chat", open: true, ..Default::default() }
+    }
+
+    /// The session token in the cookie, if that session is still valid.
+    pub fn token(&self, cookie_header: &str) -> Option<String> {
+        let sessions = self.sessions.lock().ok()?;
+        cookie_header
+            .split(';')
+            .filter_map(|c| c.trim().strip_prefix(self.cookie)?.strip_prefix('='))
+            .find(|t| sessions.get(*t).is_some_and(|made| made.elapsed() < SESSION_LIFE))
+            .map(str::to_string)
+    }
+
+    pub fn logout(&self, token: &str) {
+        if let Ok(mut sessions) = self.sessions.lock() {
+            sessions.remove(token);
+        }
+    }
+
     pub fn cookie_name(&self) -> &'static str {
         self.cookie
     }
@@ -59,13 +82,16 @@ impl Auth {
     /// caller answers the same way in every case.
     pub fn request(&self, email: &str) -> Result<Option<(String, String)>, String> {
         let email = normal(email);
-        if !self.allowed.contains(&email) {
+        let shaped = email.len() <= 254 && email.split_once('@').is_some_and(|(a, b)| !a.is_empty() && b.contains('.')) && !email.contains(char::is_whitespace);
+        if !(self.allowed.contains(&email) || self.open && shaped) {
             return Ok(None);
         }
         let mut codes = self.codes.lock().map_err(|_| "lock")?;
         if codes.get(&email).is_some_and(|c| c.sent.elapsed() < RESEND) {
             return Ok(None);
         }
+        // Addresses are not kept longer than the code is valid.
+        codes.retain(|_, c| c.sent.elapsed() < CODE_LIFE);
         let code = format!("{:06}", u64::from_le_bytes(random::<8>()?) % 1_000_000);
         codes.insert(email.clone(), Code { code: code.clone(), sent: Instant::now(), tries: 0 });
         Ok(Some((email, code)))

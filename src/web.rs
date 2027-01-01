@@ -591,7 +591,7 @@ fn update_engine() {
 
 #[handler]
 fn guide() -> poem::web::Html<String> {
-    poem::web::Html(with_engines(include_str!("guide.html")))
+    poem::web::Html(with_engines(include_str!("guide.html")).replace("<!--PUBCHAT-->", include_str!("pubchat.html")))
 }
 
 const MANIFEST: &str = r##"{"name":"open-gtr","short_name":"open-gtr","start_url":"/","display":"standalone","background_color":"#020815","theme_color":"#020815","icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/icon-512.png","sizes":"512x512","type":"image/png"}]}"##;
@@ -654,6 +654,7 @@ fn page_routes() -> Route {
         .at("/open_gtr.Gtr/MaidInfo", post(maid_info))
         .at("/open_gtr.Gtr/News", post(news))
         .at("/open_gtr.Gtr/Devices", post(devices_now))
+        .at("/open_gtr.Chat/:method", post(crate::pubchat::call.data(crate::pubchat::shared())))
         .at("/cad", get(cad))
         .at("/crash", get(crash)).at("/safety", get(safety))
         .at("/chant-m.mp3", get(chant_male))

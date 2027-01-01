@@ -11,6 +11,7 @@ mod maid;
 mod mistral;
 mod plan;
 mod plugins;
+mod pubchat;
 mod research;
 mod router;
 mod tools;

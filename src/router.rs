@@ -51,7 +51,9 @@ fn is_heavy(body: &str) -> bool {
         .and_then(|m| m["content"].as_str())
         .unwrap_or("")
         .to_lowercase();
-    request["max_tokens"].as_u64().unwrap_or(0) > 600
+    // The public chat asks for the author's PC first while it is on.
+    request["gtr_strong"].as_bool() == Some(true)
+        || request["max_tokens"].as_u64().unwrap_or(0) > 600
         || question.chars().count() > 200
         || ["```", "コード", "プログラム", "設計", "翻訳", "要約", "code", "translate", "summar"]
             .iter()
