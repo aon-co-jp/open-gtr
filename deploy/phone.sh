@@ -35,7 +35,10 @@ while :; do
   shift
 done
 size=$1
-read -r host port < "$HOME/storage/downloads/gtr/vps.txt"
+# vps.txt is written on Windows: drop the CR, then rebuild known_hosts from the same values.
+hp=$(tr -d '\r' < "$d/vps.txt"); host=${hp%% *}; port=${hp##* }
+name=$host; [ "$port" = 22 ] || name="[$host]:$port"
+echo "$name $(tr -d '\r' < "$d/hostkey.pub")" > "$g/known_hosts"
 : > "$g/ssh.log"
 while :; do
   curl -sf -m 5 http://127.0.0.1:8082/health >/dev/null || start "$size"
