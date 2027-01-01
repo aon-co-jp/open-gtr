@@ -384,6 +384,16 @@ fn admin_page() -> Html<String> {
     Html(include_str!("admin.html").replace("<!--LOGO-->", include_str!("logo.html")))
 }
 
+/// Public read of maid-cafe.tokyo reference data, which is public there too. At most 4 at a time.
+#[handler]
+async fn maid_info(Json(request): Json<Value>) -> Response {
+    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
+    let Ok(_slot) = SLOTS.try_acquire() else {
+        return fail(StatusCode::TOO_MANY_REQUESTS, "resource_exhausted", "busy, try again".into());
+    };
+    answer("MaidInfo".into(), request).await
+}
+
 /// The administrator page and its calls, for both the local UI and the public guide page.
 fn admin_routes(app: Route) -> Route {
     let mut app = app
@@ -589,6 +599,7 @@ fn page_routes() -> Route {
     Route::new()
         .at("/", get(guide))
         .at("/healthz", get(healthz))
+        .at("/open_gtr.Gtr/MaidInfo", post(maid_info))
         .at("/cad", get(cad))
         .at("/crash", get(crash)).at("/safety", get(safety))
         .at("/chant-m.mp3", get(chant_male))

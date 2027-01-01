@@ -40,4 +40,4 @@
 - 2026-12-31 追記: 祝詞ミックスの初音ミク動画の下に Facebook リールを追加。 / Added a Facebook reel under the Miku video.
 
 ## maid-cafe.tokyo の知識の呼び出し(2027-01-01)
-`open_gtr.Gtr/MaidInfo`(ログイン後)と `aruaru_llm.Llm/MaidInfo`(手元)。`{"lang":"fr"}` で国の首都・観光名所・名物、`{"query":"maid"}` で接客の知識。毎回 maid-cafe.tokyo を読み、保存しない。公開先への配備は未実施。
+`open_gtr.Gtr/MaidInfo`(公開の案内ページはログイン不要・同時4件まで。手元の serve はログイン後)と `aruaru_llm.Llm/MaidInfo`(手元)。`{"lang":"fr"}` で国の首都・観光名所・名物、`{"query":"maid"}` で接客の知識。毎回 maid-cafe.tokyo を読み、保存しない。公開先への配備は未実施。
