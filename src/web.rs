@@ -394,6 +394,30 @@ async fn maid_info(Json(request): Json<Value>) -> Response {
     answer("MaidInfo".into(), request).await
 }
 
+/// Public search of the stocked news headlines: {"query": "..."}; empty gives the newest.
+#[handler]
+async fn news(Json(request): Json<Value>) -> Response {
+    let query: String = request["query"].as_str().unwrap_or("").chars().take(100).collect();
+    let items = tokio::task::spawn_blocking(move || {
+        let file = std::path::Path::new(&crate::router::knowledge_file()).with_file_name("news.jsonl");
+        let stock = std::fs::read_to_string(file).unwrap_or_default();
+        let found: Vec<(String, String)> = if query.trim().is_empty() {
+            stock
+                .lines()
+                .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+                .filter_map(|v| Some((v["url"].as_str()?.to_string(), v["text"].as_str()?.to_string())))
+                .take(20)
+                .collect()
+        } else {
+            crate::router::search(&query, &stock, 20)
+        };
+        found.into_iter().map(|(url, title)| serde_json::json!({"url": url, "title": title})).collect::<Vec<_>>()
+    })
+    .await
+    .unwrap_or_default();
+    Response::builder().content_type("application/json").body(serde_json::json!({ "items": items }).to_string())
+}
+
 /// The administrator page and its calls, for both the local UI and the public guide page.
 fn admin_routes(app: Route) -> Route {
     let mut app = app
@@ -604,6 +628,7 @@ fn page_routes() -> Route {
         .at("/", get(guide))
         .at("/healthz", get(healthz))
         .at("/open_gtr.Gtr/MaidInfo", post(maid_info))
+        .at("/open_gtr.Gtr/News", post(news))
         .at("/cad", get(cad))
         .at("/crash", get(crash)).at("/safety", get(safety))
         .at("/chant-m.mp3", get(chant_male))

@@ -23,6 +23,19 @@ Run open source AI models on your own PC, free. With a local model your input st
 <p><strong>基本は、ダウンロードして使ってください。</strong>下のチャットは、お試し用です。<br><strong>Please download the app and use it.</strong> The chat below is for a quick try.</p>
 <p><a href="https://github.com/aon-co-jp/open-gtr/releases/latest" style="display:inline-block;padding:.6em 1.2em;border-radius:8px;background:#0a7fd0;color:#fff">ダウンロード / Download</a></p>
 <p><a href="https://ameblo.jp/www-aon/entry-12989193048.html" target="_blank" rel="noopener">お勧めグラボのブログ(Windows で LLM する AMD グラボ) / Blog: recommended AMD graphics cards for LLMs on Windows (Japanese)</a></p>
+<h2>ニュース検索 / News search</h2>
+<form id="newsForm"><input id="newsQ" maxlength="100" aria-label="ニュースを探す / Search news" style="font-size:1rem;min-height:2.4rem;max-width:70%"> <button>探す / Search</button></form>
+<ul id="newsList"></ul>
+<p><small>自動で集めた見出しです。本文はリンク先の配信元でお読みください。/ Headlines collected automatically; read the articles at the source.</small></p>
+<script>
+(function(){const list=document.getElementById('newsList');
+async function show(q){try{const r=await fetch('/open_gtr.Gtr/News',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:q})});
+const d=await r.json();list.textContent='';
+for(const n of d.items){if(!/^https?:/.test(n.url))continue;const li=document.createElement('li'),a=document.createElement('a');a.href=n.url;a.textContent=n.title;a.target='_blank';a.rel='noopener';li.appendChild(a);list.appendChild(li);}
+if(!list.children.length)list.textContent='見つかりませんでした / Nothing found';}catch(e){list.textContent='いまは使えません / Not available now';}}
+document.getElementById('newsForm').addEventListener('submit',e=>{e.preventDefault();show(document.getElementById('newsQ').value);});
+show('');})();
+</script>
 <h2>安全に作業する:サンドボックス / Work safely: sandbox</h2>
 <p><strong>AI が作ったプログラムや、よく分からないアプリを動かすときは、同梱の open-sandbox を指定してください。</strong>作業用のフォルダーを1つ用意して、その中だけに置きます。<br>
 <strong>Run AI made or unfamiliar programs through the bundled open-sandbox.</strong> Put each one in its own folder.</p>

@@ -70,7 +70,7 @@ fn forward(backends: &[Backend], body: &str) -> (u16, String) {
     fallback(body, &knowledge_file())
 }
 
-fn knowledge_file() -> String {
+pub fn knowledge_file() -> String {
     std::env::var("GTR_KNOWLEDGE").unwrap_or_else(|_| "/var/lib/gtr-knowledge/knowledge.jsonl".to_string())
 }
 
@@ -86,8 +86,17 @@ fn pieces(text: &str) -> HashSet<(char, char)> {
         .collect()
 }
 
-/// The best passages of the site knowledge (one JSON object per line: url, text).
-fn search(question: &str, knowledge: &str) -> Vec<(String, String)> {
+/// Site knowledge plus the stocked news headlines, which sit next to it (news.jsonl).
+pub fn load_knowledge(file: &str) -> String {
+    let news = std::path::Path::new(file).with_file_name("news.jsonl");
+    let mut all = std::fs::read_to_string(file).unwrap_or_default();
+    all.push('\n');
+    all.push_str(&std::fs::read_to_string(news).unwrap_or_default());
+    all
+}
+
+/// The best passages (one JSON object per line: url, text). Ties keep file order.
+pub fn search(question: &str, knowledge: &str, limit: usize) -> Vec<(String, String)> {
     let wanted = pieces(question);
     let mut found: Vec<(usize, String, String)> = knowledge
         .lines()
@@ -100,7 +109,7 @@ fn search(question: &str, knowledge: &str) -> Vec<(String, String)> {
         })
         .collect();
     found.sort_by_key(|f| std::cmp::Reverse(f.0));
-    found.truncate(3);
+    found.truncate(limit);
     found.into_iter().map(|(_, url, text)| (url, text)).collect()
 }
 
@@ -114,7 +123,7 @@ fn fallback(body: &str, file: &str) -> (u16, String) {
     let Some(question) = question else {
         return (503, r#"{"error":"no model device is connected"}"#.to_string());
     };
-    let found = search(question, &std::fs::read_to_string(file).unwrap_or_default());
+    let found = search(question, &load_knowledge(file), 3);
     let mut answer = String::from("ただいま高性能 AI は停止中のため、サイトの予備知識から引用してご案内します。\n");
     if found.is_empty() {
         answer.push_str("申し訳ございません。該当する情報が見つかりませんでした。");
@@ -189,7 +198,7 @@ mod tests {
     #[test]
     fn quotes_the_matching_passage_when_no_device_is_up() {
         let knowledge = "{\"url\":\"https://a\",\"text\":\"営業時間は10時から18時です\"}\n{\"url\":\"https://b\",\"text\":\"英会話の研修アプリです\"}";
-        let found = search("営業時間を教えてください", knowledge);
+        let found = search("営業時間を教えてください", knowledge, 3);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].0, "https://a");
         let reply = fallback(r#"{"messages":[{"role":"user","content":"天気は"}]}"#, "/nonexistent");
