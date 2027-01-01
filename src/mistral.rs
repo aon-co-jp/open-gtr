@@ -44,12 +44,16 @@ const MODELS: &[Model] = &[
     Model { dir: "qwen2.5-0.5b-instruct", repo: "Qwen/Qwen2.5-0.5B-Instruct", resident_mb: 850, peak_mb: 2500, noncommercial: false },
 ];
 
-/// 端末に入る候補を良い順に返す。サーバーとスマホは他の用途のために実メモリーの
-/// 半分まで、PC は7割まで。読み込み中の一時的な量は仮想メモリーも数える。
+/// 端末に入る候補を良い順に返す。スマホは他の用途のために実メモリーの半分まで、
+/// PC は7割まで。読み込み中の一時的な量は仮想メモリーも数える。
+/// VPS は 1.5B に固定する(利用者の指定)。実メモリーを超える分は仮想メモリーを使う。
 pub fn candidates(m: Machine, noncommercial_ok: bool) -> Vec<Model> {
     let share = if m.target == Target::Pc { 70 } else { 50 };
     let resident = m.ram_mb * share / 100;
     let peak = m.ram_mb + m.swap_mb;
+    if m.target == Target::Vps {
+        return MODELS.iter().copied().filter(|c| c.dir == "qwen2.5-1.5b-instruct" && c.peak_mb <= peak).collect();
+    }
     MODELS.iter().copied().filter(|c| (noncommercial_ok || !c.noncommercial) && c.resident_mb <= resident && c.peak_mb <= peak).collect()
 }
 
@@ -303,7 +307,8 @@ mod tests {
 
     #[test]
     fn each_device_gets_a_size_that_fits() {
-        assert_eq!(pick(Target::Vps, 1702, 6800, true), Some("qwen2.5-0.5b-instruct"));
+        assert_eq!(pick(Target::Vps, 1702, 6800, true), Some("qwen2.5-1.5b-instruct"));
+        assert_eq!(pick(Target::Vps, 1702, 0, false), None);
         assert_eq!(pick(Target::Pc, 32_000, 4000, true), Some("qwen2.5-3b-instruct"));
         assert_eq!(pick(Target::Pc, 32_000, 4000, false), Some("qwen2.5-1.5b-instruct"));
         assert_eq!(pick(Target::Phone, 8000, 4000, false), Some("qwen2.5-1.5b-instruct"));

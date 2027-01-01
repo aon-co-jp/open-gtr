@@ -43,4 +43,4 @@
 `open_gtr.Gtr/MaidInfo`(公開の案内ページはログイン不要・同時4件まで。手元の serve はログイン後)と `aruaru_llm.Llm/MaidInfo`(手元)。`{"lang":"fr"}` で国の首都・観光名所・名物、`{"query":"maid"}` で接客の知識。毎回 maid-cafe.tokyo を読み、保存しない。公開先への配備は未実施。
 
 ## mistral.rs の自動選択と導入(2027-01-01)
-`gtr mistral plan|install|serve [--target vps|pc|phone] [--download-ok] [--noncommercial-ok]`(`src/mistral.rs`)。端末のメモリーから Qwen2.5 の大きさを選び、公式リリース v0.9.5 を SHA-256 照合して取得し、日本語の質問に正しく速く答えた最大のものを採用する。サーバー・スマホは実メモリーの半分、PC は7割まで。3B は研究用ライセンスなので `--noncommercial-ok` のときだけ。待ち受けは 127.0.0.1 のみ、常駐登録はしない。Android は専用版が無く、Termux の proot-distro(Ubuntu)内で動かす想定(未確認)。Windows 版の実機も未確認。
+`gtr mistral plan|install|serve [--target vps|pc|phone] [--download-ok] [--noncommercial-ok]`(`src/mistral.rs`)。端末のメモリーから Qwen2.5 の大きさを選び、公式リリース v0.9.5 を SHA-256 照合して取得し、日本語の質問に正しく速く答えた最大のものを採用する。VPS は 1.5B に固定(仮想メモリーも使う)、スマホは実メモリーの半分、PC は7割まで。3B は研究用ライセンスなので `--noncommercial-ok` のときだけ。待ち受けは 127.0.0.1 のみ、常駐登録はしない。Android は専用版が無く、Termux の proot-distro(Ubuntu)内で動かす想定(未確認)。Windows 版の実機も未確認。
