@@ -8,6 +8,7 @@ mod convert;
 mod link;
 mod llm;
 mod maid;
+mod mistral;
 mod plan;
 mod plugins;
 mod research;
@@ -54,6 +55,7 @@ fn run(args: &[String]) -> Result<(), String> {
         plan::Action::Optimize { path } => println!("{}", plugins::optimize(&path)?),
         plan::Action::Plan { params_b } => print!("{}", link::plan_here(params_b)?),
         plan::Action::Bench => println!("{}", plugins::bench()?),
+        plan::Action::Mistral { action, target, noncommercial_ok } => mistral::command(&action, target, noncommercial_ok)?,
         plan::Action::Check => {
             check::check(std::path::Path::new("."))??;
             println!("gtr: all checks passed");

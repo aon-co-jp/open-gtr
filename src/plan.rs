@@ -26,6 +26,8 @@ pub const HELP: &str = "gtr - local coding agent and media tools
   gtr web [port]                               local web UI on 127.0.0.1 (default 8199)
   gtr page [PORT]                              download guide page only (default 8199)
   gtr api [PORT]                               local LLM API for other programs (default 4600)
+  gtr mistral plan|install|serve [--target vps|pc|phone] [--download-ok] [--noncommercial-ok]
+                                               pick, install and test mistral.rs for this device
   gtr models [install|add ...]                 recommended local LLMs
   gtr research <framework> <question>          GitHub, web search and official pages (only the needed parts)";
 
@@ -55,6 +57,7 @@ pub enum Action {
     Models { args: Vec<String> },
     Research { stack: String, question: String },
     Check,
+    Mistral { action: String, target: Option<crate::mistral::Target>, noncommercial_ok: bool },
     Fit { params_b: f64, vram: f64, ram: f64, quant: String },
     Optimize { path: String },
     Bench,
@@ -134,6 +137,33 @@ fn need_download_ok(ok: bool) -> Result<(), String> {
     }
 }
 
+fn mistral(args: &[String]) -> Result<Action, String> {
+    use crate::mistral::Target;
+    let (mut action, mut target, mut download_ok, mut noncommercial_ok) = (None, None, false, false);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "plan" | "install" | "serve" if action.is_none() => action = Some(a.clone()),
+            "--download-ok" => download_ok = true,
+            "--noncommercial-ok" => noncommercial_ok = true,
+            "--target" => {
+                target = Some(match it.next().map(String::as_str) {
+                    Some("vps") => Target::Vps,
+                    Some("pc") => Target::Pc,
+                    Some("phone") => Target::Phone,
+                    _ => return Err("--target is vps, pc or phone".into()),
+                })
+            }
+            other => return Err(format!("unknown mistral option: {other}")),
+        }
+    }
+    let action = action.unwrap_or_else(|| "plan".into());
+    if action == "install" {
+        need_download_ok(download_ok)?;
+    }
+    Ok(Action::Mistral { action, target, noncommercial_ok })
+}
+
 pub fn plan(args: &[String]) -> Result<Action, String> {
     let Some((cmd, rest)) = args.split_first() else {
         // Started by double click: open the page.
@@ -158,6 +188,9 @@ pub fn plan(args: &[String]) -> Result<Action, String> {
         a.extend(["exec", "--sandbox", "workspace-write"].map(String::from));
         a.push(task);
         return Ok(Action::Exec { program: "codex".into(), args: a });
+    }
+    if cmd == "mistral" {
+        return mistral(rest);
     }
     if cmd == "check" || cmd == "fix" {
         let rest: Vec<&str> = rest.iter().map(String::as_str).collect();
