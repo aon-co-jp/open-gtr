@@ -24,11 +24,13 @@ Run open source AI models on your own PC, free. With a local model your input st
 <p><a href="https://github.com/aon-co-jp/open-gtr/releases/latest" style="display:inline-block;padding:.6em 1.2em;border-radius:8px;background:#0a7fd0;color:#fff">ダウンロード / Download</a></p>
 <p><a href="https://ameblo.jp/www-aon/entry-12989193048.html" target="_blank" rel="noopener">お勧めグラボのブログ(Windows で LLM する AMD グラボ) / Blog: recommended AMD graphics cards for LLMs on Windows (Japanese)</a></p>
 <h2>いまつながっている端末 / Devices connected now</h2>
+<p id="aiStopped" hidden role="status" style="padding:.6em 1em;border:2px solid #d97706;border-radius:8px"><strong>時間外のため AI は停止中です。<br>The AI is stopped outside operating hours.</strong></p>
 <ul id="devList"></ul>
 <script>
 (function(){const list=document.getElementById('devList');
 async function show(){try{const r=await fetch('/open_gtr.Gtr/Devices',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
 const d=await r.json();list.textContent='';
+document.getElementById('aiStopped').hidden=d.items.some(x=>x.up);
 for(const x of d.items){const li=document.createElement('li');li.textContent=(x.up?'🟢 ':'⚪ ')+x.name+(x.up?(x.busy?' — 処理中 / busy '+x.busy:' — 待機中 / ready'):' — 未接続 / offline');list.appendChild(li);}}catch(e){list.textContent='いまは分かりません / Unknown';}}
 show();setInterval(show,15000);})();
 </script>

@@ -132,6 +132,8 @@ pub fn search(question: &str, knowledge: &str, limit: usize) -> Vec<(String, Str
     found.into_iter().map(|(_, url, text)| (url, text)).collect()
 }
 
+const STOPPED: &str = "時間外のため AI は停止中です。サイトの予備知識から引用してご案内します。\nThe AI is stopped outside operating hours. Here are quotes from our site knowledge.\n";
+
 /// No model device: answer by quoting the site knowledge, without generating text.
 fn fallback(body: &str, file: &str) -> (u16, String) {
     let request: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
@@ -143,7 +145,7 @@ fn fallback(body: &str, file: &str) -> (u16, String) {
         return (503, r#"{"error":"no model device is connected"}"#.to_string());
     };
     let found = search(question, &load_knowledge(file), 3);
-    let mut answer = String::from("ただいま高性能 AI は停止中のため、サイトの予備知識から引用してご案内します。\n");
+    let mut answer = String::from(STOPPED);
     if found.is_empty() {
         answer.push_str("申し訳ございません。該当する情報が見つかりませんでした。");
     }
