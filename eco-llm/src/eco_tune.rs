@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{model_catalog, model_fit, qwen_generation};
 
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, Serialize, schemars::JsonSchema)]
 pub struct Machine {
     pub ram_mb: u64,
     pub swap_mb: u64,
@@ -45,7 +45,7 @@ impl Machine {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Candidate {
     pub id: &'static str,
     pub precision: &'static str,
@@ -85,7 +85,7 @@ pub fn looks_sane(text: &str) -> bool {
     !chars.windows(24).any(|w| (1..=8).any(|p| w.iter().zip(&w[p..]).all(|(a, b)| a == b)))
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct Trial {
     pub candidate: Candidate,
     pub passed: bool,
@@ -93,7 +93,7 @@ pub struct Trial {
     pub note: String,
 }
 
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, schemars::JsonSchema)]
 pub struct Status {
     pub running: bool,
     pub machine: Option<Machine>,

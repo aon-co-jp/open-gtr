@@ -117,6 +117,7 @@ pub fn spec() -> Spec {
         .op(post_t::<SelectModelResponse>("/aruaru_llm.Llm/ModelsSelect", "モデルを選択", "models").body::<SelectModelRequest>())
         .op(post_t::<LayerRedundancyResponse>("/aruaru_llm.Llm/ModelsLayerRedundancy", "層の冗長性を調べる", "models").body::<LayerRedundancyRequest>())
         .op(post_t::<FoldLayersResponse>("/aruaru_llm.Llm/ModelsFoldLayers", "層を畳む", "models").body::<FoldLayersRequest>())
+        .op(get_t::<crate::eco_tune::Status>("/aruaru_llm.Llm/AutoTuneStatus", "自動チューニングの状態", "models"))
         .op(get_t::<CatalogResponse>("/aruaru_llm.Llm/QwenCatalog", "Qwenのカタログ", "models"))
         .op(post_t::<InstallModelResponse>("/aruaru_llm.Llm/QwenInstall", "Qwenを導入", "models").body::<InstallModelRequest>())
         .op(post_t::<SelectModelResponse>("/aruaru_llm.Llm/QwenSelect", "Qwenを選択", "models").body::<SelectModelRequest>())
