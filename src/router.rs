@@ -153,15 +153,35 @@ async fn complete(body: Body, Data(backends): Data<&Arc<Vec<Backend>>>) -> Respo
         .body(text)
 }
 
+/// Device names by tunnel port, as set up on the VPS.
+fn name(port: u16) -> &'static str {
+    match port {
+        4601 => "PC",
+        4602 => "phone1",
+        4603 => "phone2",
+        4604 => "phone3",
+        _ => "device",
+    }
+}
+
 #[handler]
 async fn devices(Data(backends): Data<&Arc<Vec<Backend>>>) -> String {
     let backends = backends.clone();
     tokio::task::spawn_blocking(move || {
-        let lines: Vec<String> = backends
+        // Checked side by side so that switched off devices do not add up their timeouts.
+        let up: Vec<bool> = std::thread::scope(|scope| {
+            let checks: Vec<_> = backends.iter().map(|b| scope.spawn(move || alive(b.port))).collect();
+            checks.into_iter().map(|c| c.join().unwrap_or(false)).collect()
+        });
+        backends
             .iter()
-            .map(|b| format!("{} strength={} {}", b.port, b.strength, if alive(b.port) { "up" } else { "down" }))
-            .collect();
-        lines.join("\n")
+            .zip(up)
+            .map(|(b, up)| {
+                let state = if up { "up" } else { "down" };
+                format!("{} strength={} {state} busy={} {}", b.port, b.strength, b.busy.load(Ordering::SeqCst), name(b.port))
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
     })
     .await
     .unwrap_or_default()

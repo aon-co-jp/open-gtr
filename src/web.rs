@@ -418,6 +418,30 @@ async fn news(Json(request): Json<Value>) -> Response {
     Response::builder().content_type("application/json").body(serde_json::json!({ "items": items }).to_string())
 }
 
+/// Which model devices the router can reach right now: name, up or down, jobs running.
+#[handler]
+async fn devices_now() -> Response {
+    let items = tokio::task::spawn_blocking(|| {
+        let text = ureq::get("http://127.0.0.1:4609/health")
+            .timeout(std::time::Duration::from_secs(6))
+            .call()
+            .ok()
+            .and_then(|r| r.into_string().ok())
+            .unwrap_or_default();
+        text.lines()
+            .filter_map(|line| {
+                let f: Vec<&str> = line.split_whitespace().collect();
+                let [_, _, state, busy, name] = f[..] else { return None };
+                let busy: u32 = busy.strip_prefix("busy=")?.parse().ok()?;
+                Some(serde_json::json!({"name": name, "up": state == "up", "busy": busy}))
+            })
+            .collect::<Vec<_>>()
+    })
+    .await
+    .unwrap_or_default();
+    Response::builder().content_type("application/json").body(serde_json::json!({ "items": items }).to_string())
+}
+
 /// The administrator page and its calls, for both the local UI and the public guide page.
 fn admin_routes(app: Route) -> Route {
     let mut app = app
@@ -629,6 +653,7 @@ fn page_routes() -> Route {
         .at("/healthz", get(healthz))
         .at("/open_gtr.Gtr/MaidInfo", post(maid_info))
         .at("/open_gtr.Gtr/News", post(news))
+        .at("/open_gtr.Gtr/Devices", post(devices_now))
         .at("/cad", get(cad))
         .at("/crash", get(crash)).at("/safety", get(safety))
         .at("/chant-m.mp3", get(chant_male))
