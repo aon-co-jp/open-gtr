@@ -31,12 +31,31 @@ pub fn parse_backends(text: &str) -> Result<Vec<Backend>, String> {
 }
 
 /// Order to try: idle before busy, then the strongest first.
-pub fn order(backends: &[Backend]) -> Vec<usize> {
+/// Heavy work starts with the strongest device, light work with a smaller one
+/// so that the strongest stays free.
+pub fn order(backends: &[Backend], heavy: bool) -> Vec<usize> {
     let mut list: Vec<usize> = (0..backends.len()).collect();
     list.sort_by_key(|&i| {
-        (backends[i].busy.load(Ordering::SeqCst), std::cmp::Reverse(backends[i].strength))
+        let strength = i64::from(backends[i].strength);
+        (backends[i].busy.load(Ordering::SeqCst), if heavy { -strength } else { strength })
     });
     list
+}
+
+/// Long questions, long answers and development work need the strongest model.
+fn is_heavy(body: &str) -> bool {
+    let request: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
+    let question = request["messages"]
+        .as_array()
+        .and_then(|m| m.iter().rev().find(|m| m["role"] == "user"))
+        .and_then(|m| m["content"].as_str())
+        .unwrap_or("")
+        .to_lowercase();
+    request["max_tokens"].as_u64().unwrap_or(0) > 600
+        || question.chars().count() > 200
+        || ["```", "コード", "プログラム", "設計", "翻訳", "要約", "code", "translate", "summar"]
+            .iter()
+            .any(|word| question.contains(word))
 }
 
 fn alive(port: u16) -> bool {
@@ -44,7 +63,7 @@ fn alive(port: u16) -> bool {
 }
 
 fn forward(backends: &[Backend], body: &str) -> (u16, String) {
-    for i in order(backends) {
+    for i in order(backends, is_heavy(body)) {
         let backend = &backends[i];
         if !alive(backend.port) {
             continue;
@@ -203,9 +222,11 @@ mod tests {
     #[test]
     fn idle_and_strong_devices_come_first() {
         let b = parse_backends("4601:7,4602:3,4603:1").unwrap();
-        assert_eq!(order(&b), [0, 1, 2]);
+        assert_eq!(order(&b, true), [0, 1, 2]);
+        assert_eq!(order(&b, false), [2, 1, 0]);
         b[0].busy.store(1, Ordering::SeqCst);
-        assert_eq!(order(&b), [1, 2, 0]);
+        assert_eq!(order(&b, true), [1, 2, 0]);
+        assert!(!is_heavy("{}"));
         assert!(parse_backends("4601").is_err());
     }
 
