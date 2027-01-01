@@ -1,5 +1,6 @@
 //! aruaru-llm 用の翻訳ワーカー(別プロセス)。M2M100(418M, INT8)を CTranslate2 で動かす。
 //!
+//! `ARUARU_TRANSLATE_MODEL_DIR` に `en-ja/` と `ja-en/` があれば、英日専用の FuguMT を使う。
 //! 受け口は Connect の単純呼び出し: `POST /aruaru_translate.v1.Translate/Translate`
 //! 本文 `{"text":"..","target_lang":"ja","source_lang":"en"|null}` → `{"translation":"..","engine":".."}`。
 //! `POST /aruaru_translate.v1.Translate/Health` は `{}` → `{"ok":true}`。
@@ -122,23 +123,106 @@ impl Tokenizer for M2mTokenizer {
     }
 }
 
+/// FuguMT(Marian、英日・日英の専用小型モデル、CC BY-SA 4.0、staka)。原文と訳文で SentencePiece が別。
+struct MarianTokenizer {
+    source: SentencePieceProcessor,
+    target: SentencePieceProcessor,
+}
+
+impl Tokenizer for MarianTokenizer {
+    fn encode(&self, input: &str) -> Result<Vec<String>> {
+        let mut toks: Vec<String> = self.source.encode(input)?.into_iter().map(|p| p.piece).collect();
+        toks.push("</s>".to_string());
+        Ok(toks)
+    }
+
+    fn decode(&self, tokens: Vec<String>) -> Result<String> {
+        Ok(self.target.decode_pieces(&strip_special(tokens))?)
+    }
+}
+
+enum Engine {
+    M2m(Mutex<Translator<M2mTokenizer>>),
+    /// [en→ja, ja→en]
+    Fugu(Box<[Mutex<Translator<MarianTokenizer>>; 2]>),
+}
+
+impl Engine {
+    fn name(&self) -> &'static str {
+        match self {
+            Engine::M2m(_) => "m2m100-418m-ctranslate2-int8",
+            Engine::Fugu(_) => "fugumt-ctranslate2-int8 (staka, CC BY-SA 4.0)",
+        }
+    }
+
+    /// `dir/en-ja` と `dir/ja-en` があれば FuguMT、なければ従来の M2M100。
+    fn load(dir: &std::path::Path, cfg: &Config) -> Result<Self> {
+        if !dir.join("en-ja").join("source.spm").is_file() {
+            let spm = SentencePieceProcessor::open(dir.join("sentencepiece.bpe.model"))?;
+            return Ok(Engine::M2m(Mutex::new(Translator::with_tokenizer(dir, M2mTokenizer { spm }, cfg)?)));
+        }
+        let load = |name: &str| -> Result<Mutex<Translator<MarianTokenizer>>> {
+            let d = dir.join(name);
+            let tok = MarianTokenizer {
+                source: SentencePieceProcessor::open(d.join("source.spm"))?,
+                target: SentencePieceProcessor::open(d.join("target.spm"))?,
+            };
+            Ok(Mutex::new(Translator::with_tokenizer(&d, tok, cfg)?))
+        };
+        Ok(Engine::Fugu(Box::new([load("en-ja")?, load("ja-en")?])))
+    }
+
+    fn run(&self, source: &str, target: &str, sentences: &[&str]) -> Result<Vec<(String, Option<f32>)>> {
+        let opts = TranslationOptions::<String, String> { beam_size: 2, max_decoding_length: 256, ..Default::default() };
+        let poisoned = |_| anyhow!("model lock poisoned");
+        match self {
+            Engine::M2m(tr) => {
+                let inputs: Vec<String> = sentences.iter().map(|t| wrap_source(source, t)).collect();
+                let prefixes: Vec<Vec<String>> = sentences.iter().map(|_| vec![lang_token(target)]).collect();
+                tr.lock().map_err(poisoned)?.translate_batch_with_target_prefix(&inputs, &prefixes, &opts, None)
+            }
+            Engine::Fugu(both) => {
+                let tr = &both[usize::from(target == "en")];
+                tr.lock().map_err(|_| anyhow!("model lock poisoned"))?.translate_batch(sentences, &opts, None)
+            }
+        }
+    }
+}
+
+/// FuguMT は英語と日本語だけ。原文の言語が無ければ訳し先の反対とみなす。
+pub fn fugu_source<'a>(source: Option<&'a str>, target: &str) -> Result<&'a str> {
+    let other = match target {
+        "ja" => "en",
+        "en" => "ja",
+        _ => return Err(anyhow!("only English and Japanese are supported")),
+    };
+    match source {
+        None => Ok(other),
+        Some(s) if s == other => Ok(other),
+        _ => Err(anyhow!("only English and Japanese are supported")),
+    }
+}
+
 fn json_reply(status: u16, body: serde_json::Value) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
     let mut r = tiny_http::Response::from_string(body.to_string()).with_status_code(status);
     r.add_header(tiny_http::Header::from_bytes("content-type", "application/json").unwrap());
     r
 }
 
-fn translate(tr: &Mutex<Translator<M2mTokenizer>>, v: &serde_json::Value) -> Result<String> {
+fn translate(engine: &Engine, v: &serde_json::Value) -> Result<String> {
     let text = v.get("text").and_then(|x| x.as_str()).ok_or_else(|| anyhow!("text is required"))?;
     let target = v.get("target_lang").and_then(|x| x.as_str()).ok_or_else(|| anyhow!("target_lang is required"))?;
-    let source = v.get("source_lang").and_then(|x| x.as_str()).unwrap_or("en");
+    let given = v.get("source_lang").and_then(|x| x.as_str());
+    let source = match engine {
+        Engine::Fugu(_) => fugu_source(given, target)?,
+        Engine::M2m(_) => given.unwrap_or("en"),
+    };
     if text.chars().count() > MAX_TEXT_CHARS {
         return Err(anyhow!("text is too long (max {MAX_TEXT_CHARS} chars)"));
     }
     if !valid_lang(target) || !valid_lang(source) {
         return Err(anyhow!("language codes must be 2-3 lowercase letters"));
     }
-    let opts = TranslationOptions::<String, String> { beam_size: 2, max_decoding_length: 256, ..Default::default() };
     let sentences = split_sentences(text);
     if sentences.is_empty() {
         return Err(anyhow!("empty translation"));
@@ -146,12 +230,8 @@ fn translate(tr: &Mutex<Translator<M2mTokenizer>>, v: &serde_json::Value) -> Res
     let mut results: Vec<Option<String>> = sentences.iter().map(|t| fixed_phrase(source, target, t)).collect();
     let todo: Vec<usize> = (0..sentences.len()).filter(|&i| results[i].is_none()).collect();
     if !todo.is_empty() {
-        let inputs: Vec<String> = todo.iter().map(|&i| wrap_source(source, &sentences[i])).collect();
-        let prefixes: Vec<Vec<String>> = todo.iter().map(|_| vec![lang_token(target)]).collect();
-        let out = tr
-            .lock()
-            .map_err(|_| anyhow!("model lock poisoned"))?
-            .translate_batch_with_target_prefix(&inputs, &prefixes, &opts, None)?;
+        let texts: Vec<&str> = todo.iter().map(|&i| sentences[i].as_str()).collect();
+        let out = engine.run(source, target, &texts)?;
         for (&i, (s, _)) in todo.iter().zip(out) {
             results[i] = Some(s);
         }
@@ -168,9 +248,8 @@ fn main() -> Result<()> {
         return Err(anyhow!("ARUARU_TRANSLATE_ADDR must be a loopback address"));
     }
     let threads: usize = std::env::var("ARUARU_TRANSLATE_THREADS").ok().and_then(|s| s.parse().ok()).unwrap_or(4);
-    let spm = SentencePieceProcessor::open(std::path::Path::new(&dir).join("sentencepiece.bpe.model"))?;
     let cfg = Config { num_threads_per_replica: threads, ..Default::default() };
-    let tr = Mutex::new(Translator::with_tokenizer(&dir, M2mTokenizer { spm }, &cfg)?);
+    let tr = Engine::load(std::path::Path::new(&dir), &cfg)?;
     let server = tiny_http::Server::http(&addr).map_err(|e| anyhow!("bind {addr}: {e}"))?;
     eprintln!("translate-worker listening on {addr}");
     for mut req in server.incoming_requests() {
@@ -187,7 +266,7 @@ fn main() -> Result<()> {
                 json_reply(413, serde_json::json!({"error": "body too large"}))
             } else {
                 match serde_json::from_slice::<serde_json::Value>(&body).map_err(|e| anyhow!("bad JSON: {e}")).and_then(|v| translate(&tr, &v)) {
-                    Ok(t) => json_reply(200, serde_json::json!({"translation": t, "engine": "m2m100-418m-ctranslate2-int8"})),
+                    Ok(t) => json_reply(200, serde_json::json!({"translation": t, "engine": tr.name()})),
                     Err(e) => json_reply(400, serde_json::json!({"error": e.to_string()})),
                 }
             }
@@ -231,6 +310,14 @@ mod tests {
         assert_eq!(fixed_phrase("ja", "en", "おはようございます。").as_deref(), Some("Good morning."));
         assert_eq!(fixed_phrase("en", "ja", "Good morning, everyone"), None);
         assert_eq!(fixed_phrase("en", "fr", "Good morning"), None);
+    }
+
+    #[test]
+    fn fugu_is_english_and_japanese_only() {
+        assert_eq!(fugu_source(None, "ja").unwrap(), "en");
+        assert_eq!(fugu_source(Some("ja"), "en").unwrap(), "ja");
+        assert!(fugu_source(Some("fr"), "ja").is_err());
+        assert!(fugu_source(None, "fr").is_err());
     }
 
     #[test]
