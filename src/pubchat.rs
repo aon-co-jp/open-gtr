@@ -70,6 +70,10 @@ impl Chat {
         rooms.get(token).map(|r| r.messages.iter().map(|m| json!({ "role": m.role, "content": m.text })).collect()).unwrap_or_default()
     }
 
+    fn waiting(&self, token: &str) -> bool {
+        self.rooms.lock().is_ok_and(|rooms| rooms.get(token).is_some_and(|r| r.waiting))
+    }
+
     /// Adds the question and returns what to send to the model.
     fn ask(&self, token: &str, text: &str) -> Result<Vec<Value>, &'static str> {
         self.purge(LIFE);
@@ -184,7 +188,7 @@ pub async fn call(Path(method): Path<String>, headers: &HeaderMap, Data(chat): D
                 return error(StatusCode::UNAUTHORIZED, "ログインしてください。/ Please log in.");
             };
             match method.as_str() {
-                "History" => out(StatusCode::OK, json!({ "items": chat.history(&token) })),
+                "History" => out(StatusCode::OK, json!({ "items": chat.history(&token), "waiting": chat.waiting(&token) })),
                 "Logout" => {
                     chat.forget(&token);
                     out(StatusCode::OK, json!({}))
@@ -199,20 +203,13 @@ pub async fn call(Path(method): Path<String>, headers: &HeaderMap, Data(chat): D
                         Ok(messages) => messages,
                         Err(message) => return error(StatusCode::TOO_MANY_REQUESTS, message),
                     };
-                    // Runs on even if the browser goes away, so the room never stays "waiting".
+                    // Answered in the background: a proxy would cut a long request. The page polls History.
                     let (worker, room) = (chat.clone(), token.clone());
-                    let answer = tokio::task::spawn_blocking(move || {
+                    tokio::task::spawn_blocking(move || {
                         let answer = model_answer(messages);
-                        worker.answered(&room, answer.as_deref());
-                        answer
-                    })
-                    .await
-                    .ok()
-                    .flatten();
-                    match answer {
-                        Some(answer) => out(StatusCode::OK, json!({ "answer": answer })),
-                        None => error(StatusCode::SERVICE_UNAVAILABLE, "AI に接続できません。/ The AI is not available."),
-                    }
+                        worker.answered(&room, Some(answer.as_deref().unwrap_or("AI に接続できません。/ The AI is not available.")));
+                    });
+                    out(StatusCode::OK, json!({}))
                 }
                 _ => error(StatusCode::NOT_FOUND, "unknown method"),
             }

@@ -1,6 +1,6 @@
 <h2>open-gtr の AI とチャット / Chat with the open-gtr AI</h2>
-<p><small>アカウントは作りません。メールに届く6桁の番号でログインします。会話は自分にだけ表示され、30分で自動削除します(ディスクに保存しません)。質問は運営者の PC・スマホの AI が処理します。個人情報や秘密は書かないでください。<br>
-No account: log in with the 6 digit code sent to your email. Only you can see your conversation; it is deleted after 30 minutes and never written to disk. Questions are processed by AI on the operator's PC and phones. Do not write personal or secret information.</small></p>
+<p><small>アカウントは作りません。メールに届く6桁の番号でログインします。会話は自分にだけ表示され、30分で自動削除します(ディスクに保存しません)。質問は、時間内(5〜21時)は作者の PC の AI、それ以外は予備のスマホの AI が VPS 経由で処理します。個人情報や秘密は書かないでください。<br>
+No account: log in with the 6 digit code sent to your email. Only you can see your conversation; it is deleted after 30 minutes and never written to disk. Questions go through our server to the AI on the author's PC (05:00-21:00 JST) or a standby phone. Do not write personal or secret information.</small></p>
 <div id="pcLogin">
 <p><input id="pcMail" type="email" autocomplete="email" placeholder="メールアドレス / Email" aria-label="メールアドレス / Email" style="font-size:1rem;min-height:2.4rem;max-width:70%"> <button id="pcAsk" type="button">番号を送る / Send code</button></p>
 <p><input id="pcCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6桁の番号 / Code" aria-label="6桁の番号 / Code" style="font-size:1rem;min-height:2.4rem;width:10em"> <button id="pcIn" type="button">ログイン / Log in</button></p>
@@ -15,13 +15,13 @@ No account: log in with the 6 digit code sent to your email. Only you can see yo
 (function(){const $=id=>document.getElementById(id);
 async function call(method,body){const r=await fetch('/open_gtr.Chat/'+method,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});
 const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.message||'error');e.status=r.status;throw e;}return d;}
-function show(inside){$('pcLogin').hidden=inside;$('pcRoom').hidden=!inside;if(!inside)$('pcLog').textContent='';}
-async function load(){try{const d=await call('History');show(true);$('pcLog').textContent='';
+let poll;function show(inside){$('pcLogin').hidden=inside;$('pcRoom').hidden=!inside;if(!inside)$('pcLog').textContent='';}
+async function load(){try{const d=await call('History');show(true);$('pcSend').disabled=d.waiting;$('pcState').textContent=d.waiting?'回答を作成中… / Thinking…':'';clearTimeout(poll);if(d.waiting)poll=setTimeout(load,3000);$('pcLog').textContent='';
 for(const m of d.items){const p=document.createElement('p');p.textContent=(m.role==='user'?'あなた / You: ':'AI: ')+m.content;$('pcLog').appendChild(p);}}catch(e){if(e.status===401)show(false);}}
 async function run(button,wait,job){button.disabled=true;$('pcState').textContent=wait;try{await job();}catch(e){$('pcState').textContent=e.message;}button.disabled=false;}
 $('pcAsk').onclick=()=>run($('pcAsk'),'送信中… / Sending…',async()=>{await call('RequestCode',{email:$('pcMail').value});$('pcState').textContent='メールを確認してください。/ Check your email.';});
 $('pcIn').onclick=()=>run($('pcIn'),'…',async()=>{await call('Verify',{email:$('pcMail').value,code:$('pcCode').value});$('pcCode').value='';$('pcState').textContent='';await load();});
-$('pcSend').onclick=()=>run($('pcSend'),'回答を作成中… / Thinking…',async()=>{const text=$('pcText').value;try{await call('Send',{text});$('pcText').value='';$('pcState').textContent='';}finally{await load();}});
-$('pcOut').onclick=()=>run($('pcOut'),'…',async()=>{await call('Logout');show(false);$('pcState').textContent='削除しました / Deleted';});
+$('pcSend').onclick=async()=>{$('pcSend').disabled=true;try{await call('Send',{text:$('pcText').value});$('pcText').value='';await load();}catch(e){$('pcState').textContent=e.message;$('pcSend').disabled=false;}};
+$('pcOut').onclick=()=>run($('pcOut'),'…',async()=>{await call('Logout');clearTimeout(poll);show(false);$('pcState').textContent='削除しました / Deleted';});
 load();setInterval(()=>{if(!$('pcRoom').hidden&&!$('pcSend').disabled)load();},60000);})();
 </script>
