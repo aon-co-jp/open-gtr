@@ -511,6 +511,10 @@ fn healthz() -> &'static str {
     "ok"
 }
 
+pub fn serve_router(port: u16) -> Result<(), String> {
+    start(crate::router::app()?, port)
+}
+
 pub fn serve_llm(port: u16) -> Result<(), String> {
     println!("LLM API on http://127.0.0.1:{port}/aruaru_llm.Llm/  (Ctrl+C to stop)");
     let app = Route::new()

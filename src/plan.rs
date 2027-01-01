@@ -26,6 +26,7 @@ pub const HELP: &str = "gtr - local coding agent and media tools
   gtr web [port]                               local web UI on 127.0.0.1 (default 8199)
   gtr page [PORT]                              download guide page only (default 8199)
   gtr api [PORT]                               local LLM API for other programs (default 4600)
+  gtr router [PORT]                            share requests across the PC and phones (default 4609)
   gtr mistral plan|install|serve [--target vps|pc|phone] [--download-ok] [--noncommercial-ok]
                                                pick, install and test mistral.rs for this device
   gtr models [install|add ...]                 recommended local LLMs
@@ -51,6 +52,7 @@ pub enum Action {
     Convert { source: String, out: String, options: crate::convert::Options },
     Diag,
     Web { port: u16 },
+    Router { port: u16 },
     Api { port: u16 },
     Page { port: u16 },
     Start,
@@ -259,6 +261,8 @@ pub fn plan(args: &[String]) -> Result<Action, String> {
         }
         ("page", []) => Ok(Action::Page { port: 8199 }),
         ("page", [port]) => port.parse().map(|port| Action::Page { port }).map_err(|_| "bad port".to_string()),
+        ("router", []) => Ok(Action::Router { port: 4609 }),
+        ("router", [port]) => port.parse().map(|port| Action::Router { port }).map_err(|_| "bad port".to_string()),
         ("api", []) => Ok(Action::Api { port: 4600 }),
         ("api", [port]) => port.parse().map(|port| Action::Api { port }).map_err(|_| "bad port".to_string()),
         ("models", rest) => Ok(Action::Models { args: rest.iter().map(|s| s.to_string()).collect() }),
