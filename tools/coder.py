@@ -9,7 +9,7 @@ If that is not possible the code is compiled but never run.
 import argparse, glob, json, os, re, shutil, subprocess, tempfile, time, urllib.request
 
 TASKS = [
-    ("email", "pub fn is_email(s: &str) -> bool : one '@', non-empty name, domain contains a dot, no spaces.",
+    ("email", "pub fn is_email(s: &str) -> bool : one '@', non-empty name, domain contains a dot, no space character anywhere in s (neither before nor after the '@').",
      'assert!(is_email("a@b.co")); assert!(!is_email("a b@c.d")); assert!(!is_email("@b.co")); assert!(!is_email("a@bco")); assert!(!is_email("a@@b.co"));'),
     ("otp", "pub fn check_code(expected: &str, typed: &str, tries: u8) -> bool : true only if tries < 5 and typed with surrounding spaces removed equals expected.",
      'assert!(check_code("012345", " 012345 ", 0)); assert!(!check_code("012345", "12345", 0)); assert!(!check_code("012345", "012345", 5));'),
@@ -52,14 +52,51 @@ def isolated(command):
     return ["unshare", "-r", "-m", "-n", "sh", "-c", hide + ' && exec "$@"', "sh"] + command
 
 
+def apply_hints(source, diagnostics):
+    """Apply the fixes rustc itself suggests (like `cargo fix`). Returns the new source, or None."""
+    edits = []
+    for line in diagnostics.splitlines():
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if d.get("level") != "error":
+            continue
+        # one suggestion per error: the first help that carries a replacement
+        for child in d.get("children", []):
+            spans = [x for x in child.get("spans", []) if x.get("suggested_replacement") is not None
+                     and x.get("suggestion_applicability") in ("MachineApplicable", "MaybeIncorrect", "Unspecified")]
+            if spans:
+                edits += [(x["byte_start"], x["byte_end"], x["suggested_replacement"]) for x in spans]
+                break
+    data, limit, changed = source.encode(), None, False
+    for start, end, new in sorted(set(edits), reverse=True):
+        if limit is None or end <= limit:
+            data, limit, changed = data[:start] + new.encode() + data[end:], start, True
+    return data.decode() if changed else None
+
+
+def compile_tests(work, source):
+    """Compile, letting rustc's own suggestions repair the source up to 3 times."""
+    command = ["rustc", "--edition", "2021", "--test", "t.rs", "-o", "t"]
+    for attempt in range(4):
+        with open(os.path.join(work, "t.rs"), "w") as f:
+            f.write(source)
+        built = subprocess.run(command + ["--error-format=json"], cwd=work, capture_output=True, text=True, timeout=120)
+        if not built.returncode:
+            return None
+        fixed = apply_hints(source, built.stderr) if attempt < 3 else None
+        if fixed is None:
+            return subprocess.run(command, cwd=work, capture_output=True, text=True, timeout=120).stderr[:4000]
+        source = fixed
+
+
 def check(code, tests, can_run):
     work = tempfile.mkdtemp(prefix="coder-")
     try:
-        with open(os.path.join(work, "t.rs"), "w") as f:
-            f.write(code + "\n#[test]\nfn t() {" + tests + "}\n")
-        built = subprocess.run(["rustc", "--edition", "2021", "--test", "t.rs", "-o", "t"], cwd=work, capture_output=True, text=True, timeout=120)
-        if built.returncode:
-            return "compile error", built.stderr[:4000]
+        errors = compile_tests(work, code + "\n#[test]\nfn t() {" + tests + "}\n")
+        if errors:
+            return "compile error", errors
         if not can_run:
             return "compiled only", ""
         ran = subprocess.run(isolated([os.path.join(work, "t")]), capture_output=True, text=True, timeout=20)
@@ -101,10 +138,12 @@ def main():
                 f.write(code + "\n---- " + state + " ----\n" + error)
             if code == last_code:  # the same answer again: start over with more variety
                 messages, temperature, last_code = list(first_messages), min(temperature + 0.3, 0.9), None
+                # keep what was learned: the fresh attempt must know what the old answer got wrong
+                messages[-1] = {"role": "user", "content": messages[-1]["content"] + "\nAn earlier answer failed like this, do it differently:\n" + error[:800]}
                 continue
             last_code = code
             messages += [{"role": "assistant", "content": answer},
-                         {"role": "user", "content": "It failed:\n" + error + "\nAnswer with the corrected code block only."}]
+                         {"role": "user", "content": "It failed:\n" + error + "\nFirst re-read every requirement of the task (a rule may apply to the whole input, not only one part) and find the line that breaks the failing check. Then answer with the corrected code block only."}]
         passed += state == "pass"
         first += state == "pass" and round_ == 1
         print("%-7s %-16s rounds=%d %.0fs" % (name, state, round_, time.time() - start), flush=True)
