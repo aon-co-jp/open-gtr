@@ -263,7 +263,7 @@ mod tests {
     #[test]
     fn no_device_and_no_question_gives_503() {
         let b = parse_backends("1:1").unwrap();
-        assert_eq!(forward(&b, "{}").0, 503);
+        assert_eq!(forward(&b, "{}", false).0, 503);
     }
 
     #[test]
