@@ -125,11 +125,46 @@ pub fn shared() -> Arc<Chat> {
     .clone()
 }
 
-fn model_answer(messages: Vec<Value>) -> Option<String> {
+const IMAGE: &str = "You draw pictures. Answer with exactly one complete SVG document and nothing else: <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 800 600\">...</svg>. No scripts and no external references. Keep it under 60 elements.";
+const VIDEO: &str = "You make short animations. Answer with exactly one complete animated SVG document and nothing else: <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 800 600\">...</svg>. Animate with <animate>, <animateTransform> or CSS keyframes that repeat forever. No scripts and no external references. Keep it under 60 elements.";
+
+/// The drawing inside an answer, if it has a whole one.
+fn svg_of(text: &str) -> Option<&str> {
+    let from = text.find("<svg")?;
+    let to = text.rfind("</svg>")? + "</svg>".len();
+    text.get(from..to)
+}
+
+/// What the model gets for one request, and how long its answer may be.
+fn prepare(mut messages: Vec<Value>, kind: &str) -> (Vec<Value>, u32) {
+    let system = match kind {
+        "image" | "image-edit" => IMAGE,
+        "video" | "video-edit" => VIDEO,
+        // Old drawings are long and say nothing in words: keep them out of a text chat.
+        _ => {
+            for message in &mut messages {
+                if message["content"].as_str().is_some_and(|c| svg_of(c).is_some()) {
+                    message["content"] = json!("[図 / drawing]");
+                }
+            }
+            return (messages, 250);
+        }
+    };
+    let mut request = messages.last().and_then(|m| m["content"].as_str()).unwrap_or("").to_string();
+    if kind.ends_with("-edit") {
+        let last = messages.iter().rev().filter(|m| m["role"] == "assistant").find_map(|m| m["content"].as_str().and_then(svg_of));
+        if let Some(drawing) = last {
+            request = format!("Current drawing:\n{drawing}\n\nChange it like this and answer with the whole new SVG:\n{request}");
+        }
+    }
+    (vec![json!({ "role": "system", "content": system }), json!({ "role": "user", "content": request })], 1500)
+}
+
+fn model_answer((messages, max_tokens): (Vec<Value>, u32)) -> Option<String> {
     let reply = ureq::post("http://127.0.0.1:4609/v1/chat/completions")
-        .timeout(Duration::from_secs(240))
+        .timeout(Duration::from_secs(480))
         .set("content-type", "application/json")
-        .send_string(&json!({ "model": "default", "messages": messages, "max_tokens": 250, "gtr_strong": true }).to_string())
+        .send_string(&json!({ "model": "default", "messages": messages, "max_tokens": max_tokens, "gtr_strong": true }).to_string())
         .ok()?
         .into_string()
         .ok()?;
@@ -200,7 +235,7 @@ pub async fn call(Path(method): Path<String>, headers: &HeaderMap, Data(chat): D
                         return error(StatusCode::BAD_REQUEST, "1〜4000文字で入力してください。/ Use 1 to 4000 characters.");
                     }
                     let messages = match chat.ask(&token, text) {
-                        Ok(messages) => messages,
+                        Ok(messages) => prepare(messages, &field("kind")),
                         Err(message) => return error(StatusCode::TOO_MANY_REQUESTS, message),
                     };
                     // Answered in the background: a proxy would cut a long request. The page polls History.
@@ -258,5 +293,22 @@ mod tests {
         assert_eq!(chat.auth.token(&format!("gtr_chat={token}")), Some(token.clone()));
         chat.forget(&token);
         assert!(chat.auth.token(&format!("gtr_chat={token}")).is_none());
+    }
+
+    #[test]
+    fn a_drawing_is_changed_from_the_last_one_and_left_out_of_talk() {
+        let history = vec![
+            json!({ "role": "assistant", "content": "ok <svg a></svg> done" }),
+            json!({ "role": "user", "content": "make it red" }),
+        ];
+        let (edit, long) = prepare(history.clone(), "image-edit");
+        assert_eq!(edit.len(), 2);
+        assert!(edit[1]["content"].as_str().unwrap().contains("<svg a></svg>"));
+        assert!(long > 600);
+        let (new, _) = prepare(history.clone(), "video");
+        assert_eq!(new[1]["content"], "make it red");
+        let (talk, short) = prepare(history, "");
+        assert_eq!(talk[0]["content"], "[図 / drawing]");
+        assert!(short <= 600);
     }
 }

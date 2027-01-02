@@ -65,6 +65,9 @@ fn alive(port: u16) -> bool {
 }
 
 fn forward(backends: &[Backend], body: &str) -> (u16, String) {
+    // A drawing is long: give it more time than a short answer.
+    let long = serde_json::from_str::<serde_json::Value>(body).is_ok_and(|r| r["max_tokens"].as_u64().unwrap_or(0) > 600);
+    let wait = Duration::from_secs(if long { 450 } else { 115 });
     for i in order(backends, is_heavy(body)) {
         let backend = &backends[i];
         if !alive(backend.port) {
@@ -72,7 +75,7 @@ fn forward(backends: &[Backend], body: &str) -> (u16, String) {
         }
         backend.busy.fetch_add(1, Ordering::SeqCst);
         let result = ureq::post(&format!("http://127.0.0.1:{}/v1/chat/completions", backend.port))
-            .timeout(Duration::from_secs(115))
+            .timeout(wait)
             .set("content-type", "application/json")
             .send_string(body);
         backend.busy.fetch_sub(1, Ordering::SeqCst);
