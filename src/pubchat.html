@@ -3,8 +3,8 @@
 <h2>open-gtr の AI とチャット / Chat with the open-gtr AI</h2>
 <p><strong>アカウントを作らず、パスワードを覚えなくて良いワンタイムパスワードログイン方式を導入いたしました。<br>
 We have introduced one-time password login: no account to create, no password to remember.</strong></p>
-<p><small>メールに届く6桁の番号でログインします。会話は自分にだけ表示され、1回のログインは2時間までで、会話も2時間で自動削除します(ディスクに保存しません。運営者本人は時間無制限)。質問は、時間内(毎日 5:00〜20:30、日本時間)は作者の PC の AI、それ以外は予備のスマホの AI が VPS 経由で処理します。個人情報や秘密は書かないでください。<br>
-Log in with the 6 digit code sent to your email. Only you can see your conversation; a login lasts up to 2 hours and messages are deleted after 2 hours, never written to disk (no time limit for the site owner). Questions go through our server to the AI on the author's PC (05:00-20:30 JST) or a standby phone. Do not write personal or secret information.</small></p>
+<p><small>メールに届く6桁の番号でログインします。会話は自分にだけ表示され、1回のログインは2時間までで、会話の履歴はこの端末のブラウザーに保存し、サーバーのディスクには保存しません(運営者本人は時間無制限)。質問は、時間内(毎日 5:00〜20:30、日本時間)は作者の PC の AI、それ以外は予備のスマホの AI が VPS 経由で処理します。個人情報や秘密は書かないでください。<br>
+Log in with the 6 digit code sent to your email. Only you can see your conversation; a login lasts up to 2 hours and messages are deleted after 2 hours, never written to disk (no time limit for the site owner). History is kept in this browser; the server never writes it to disk. Questions go through our server to the AI on the author's PC (05:00-20:30 JST) or a standby phone. Do not write personal or secret information.</small></p>
 <p><strong>MP4・MKV・MP3・WAV の添付は、WEB チャットではできません(AI が作った動きは MP4・MKV で保存できます)。変換はダウンロード版の「ファイル変換」を使います。</strong><br>
 MP4, MKV, MP3 and WAV cannot be attached in the web chat (animations made by the AI can be saved as MP4 or MKV). To convert them, use "Convert files" in the downloaded app.</p>
 <p><strong>ISO・CD・DVD・ブルーレイの取り込みは未対応です(ISO の出力はできます)。</strong><br>
@@ -48,6 +48,7 @@ Importing ISO images, CDs, DVDs and Blu-ray discs is not supported.</p>
 <button id="pcAdd" type="button" aria-label="ファイルを添付 / Attach files">＋ ファイル</button> <button id="pcAddDir" type="button" aria-label="フォルダーを添付 / Attach folders">＋ フォルダー</button> <button id="pcSend" type="button">送る / Send</button> <button id="pcDl" type="button">DL 保存</button> <button id="pcOut" type="button">ログアウトして削除 / Log out</button></p>
 <input id="pcFile" type="file" multiple hidden><input id="pcDir" type="file" webkitdirectory hidden>
 <p><small>添付: 文章・コード、PDF、Word(.docx)、Excel(.xlsx)、写真(文字の読み取り)。端末の中で文字だけを取り出して送ります(合計約3500文字まで)。画像と映像は AI が描く図(SVG のイラストと動き)で、写真のような生成や、写真そのものの加工はできません。/ Text is read on your device; only the text is sent. Pictures and animations are SVG drawings, not photos.</small></p>
+<p><button id="pcWipe" type="button">この端末の履歴を消す / Delete history on this device</button></p>
 <p id="pcNote" role="status"></p>
 </div>
 <p id="pcState" role="status"></p>
@@ -117,9 +118,18 @@ return new Blob(parts,{type:'application/x-iso9660-image'});};
 async function call(method,body){const r=await fetch('/open_gtr.Chat/'+method,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});
 const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.message||'error');e.status=r.status;throw e;}return d;}
 const AI_NAMES={'gemini-lite':'Gemini Flash-Lite',gemini:'Gemini Flash',sonnet:'Sonnet'};function choose(list){const s=$('pcModel');if(s.length>1||!list.length)return;for(const v of list)s.add(new Option(AI_NAMES[v]||v,v),s.length-1);s.value=list[0];}
-let poll,items=[],files=[],movies=[];function fit(){document.body.style.paddingBottom=$('pcRoom').hidden?'':$('pcRoom').offsetHeight+'px';}new ResizeObserver(fit).observe($('pcRoom'));function show(inside){$('pcLogin').hidden=inside;$('pcRoom').hidden=!inside;if(!inside){$('pcLog').textContent='';items=[];files=[];movies=[];$('pcNote').textContent='';}fit();}
-async function load(){try{const d=await call('History');show(true);items=d.items;$('pcAi').hidden=!d.owner;choose(d.ai||[]);$('pcNote').textContent=d.waiting?'回答を作成中… / Thinking…':'';$('pcSend').disabled=d.waiting;$('pcState').textContent=d.waiting?'回答を作成中… / Thinking…':'';clearTimeout(poll);if(d.waiting)poll=setTimeout(load,3000);$('pcLog').textContent='';
-for(const m of d.items){const p=document.createElement('p');p.textContent=(m.role==='user'?'あなた / You: ':'AI: ')+m.content;if(m.role!=='user')draw(p,m.content);$('pcLog').appendChild(p);}$('pcLog').scrollTop=$('pcLog').scrollHeight;}catch(e){if(e.status===401)show(false);}}
+let poll,items=[],files=[],movies=[];
+/* History stays in this browser, one list per address. The server keeps its own copy only in memory. */
+const histKey=()=>'gtrHist:'+(localStorage.getItem('gtrWho')||'').trim().toLowerCase();
+function keep(server){let old=[];try{old=JSON.parse(localStorage.getItem(histKey())||'[]');}catch(e){}
+const same=(a,b)=>a.role===b.role&&a.content===b.content;let k=Math.min(old.length,server.length);
+while(k>0&&!server.slice(0,k).every((m,i)=>same(old[old.length-k+i],m)))k--;
+const all=[...old,...server.slice(k)].slice(-1000);
+// When the browser store is full, drop the oldest messages first.
+for(let from=0;;from+=Math.ceil(all.length/10)||1){try{localStorage.setItem(histKey(),JSON.stringify(all.slice(from)));break;}catch(e){if(from>=all.length)break;}}return all;}
+function fit(){document.body.style.paddingBottom=$('pcRoom').hidden?'':$('pcRoom').offsetHeight+'px';}new ResizeObserver(fit).observe($('pcRoom'));function show(inside){$('pcLogin').hidden=inside;$('pcRoom').hidden=!inside;if(!inside){$('pcLog').textContent='';items=[];files=[];movies=[];$('pcNote').textContent='';}fit();}
+async function load(){try{const d=await call('History');show(true);try{items=keep(d.items);}catch(e){items=d.items;}$('pcAi').hidden=!d.owner;choose(d.ai||[]);$('pcNote').textContent=d.waiting?'回答を作成中… / Thinking…':'';$('pcSend').disabled=d.waiting;$('pcState').textContent=d.waiting?'回答を作成中… / Thinking…':'';clearTimeout(poll);if(d.waiting)poll=setTimeout(load,3000);$('pcLog').textContent='';
+for(const m of items){const p=document.createElement('p');p.textContent=(m.role==='user'?'あなた / You: ':'AI: ')+m.content;if(m.role!=='user')draw(p,m.content);$('pcLog').appendChild(p);}$('pcLog').scrollTop=$('pcLog').scrollHeight;}catch(e){if(e.status===401)show(false);}}
 // A browser paints only the first moment of an SVG used as a picture, so every frame gets a copy
 // of the drawing whose animations are shifted to that moment.
 function frameOf(svg,t){const doc=new DOMParser().parseFromString(svg,'image/svg+xml'),root=doc.documentElement;
@@ -145,7 +155,7 @@ p.textContent='AI:';p.append(img,button('SVG 保存',()=>gtrSave(new Blob([svg],
 if(/<animate|@keyframes/.test(svg)){const m=button('動画で保存(MP4・5秒)',async()=>{m.disabled=true;try{await film(svg,t=>$('pcState').textContent=t);}catch(e){$('pcState').textContent=e.message;}m.disabled=false;});p.append(' ',m);if(window.MediaRecorder&&MKV.some(t=>MediaRecorder.isTypeSupported(t))){const k=button('MKV 保存',async()=>{k.disabled=true;try{await film(svg,t=>$('pcState').textContent=t,true);}catch(e){$('pcState').textContent=e.message;}k.disabled=false;});p.append(' ',k);}}}
 async function run(button,wait,job){button.disabled=true;$('pcState').textContent=wait;try{await job();}catch(e){$('pcState').textContent=e.message;}button.disabled=false;}
 $('pcAsk').onclick=()=>run($('pcAsk'),'送信中… / Sending…',async()=>{await call('RequestCode',{email:$('pcMail').value});$('pcState').textContent='メールを確認してください。/ Check your email.';});
-$('pcIn').onclick=()=>run($('pcIn'),'…',async()=>{await call('Verify',{email:$('pcMail').value,code:$('pcCode').value});$('pcCode').value='';$('pcState').textContent='';await load();});
+$('pcIn').onclick=()=>run($('pcIn'),'…',async()=>{await call('Verify',{email:$('pcMail').value,code:$('pcCode').value});try{localStorage.setItem('gtrWho',$('pcMail').value);}catch(e){}$('pcCode').value='';$('pcState').textContent='';await load();});
 $('pcSend').onclick=async()=>{const text=[$('pcText').value.trim(),...files.map(f=>'--- '+f.name+' ---\n'+f.text)].filter(Boolean).join('\n\n');
 if(!text)return;if([...text].length>4000){$('pcNote').textContent='合計4000文字までです / 4000 characters in all';return;}
 $('pcSend').disabled=true;try{// Attachments are not needed to draw. In chat mode a plain request for a picture or a video also draws.
@@ -177,6 +187,7 @@ if(!n)throw new Error('絵や映像がまだありません / Nothing drawn yet'
 const all=(id,job,name)=>{$(id).onclick=()=>run($(id),'まとめています… / Packing…',async()=>{const entries=await everything();gtrSave(await job(entries),name);$('pcState').textContent=entries.length+' ファイルを保存しました / files saved';});};
 all('pcZip',e=>gtrZip.zip(e),'open-gtr-drawings.zip');all('pcIso',e=>gtrIso(e),'open-gtr-disc.iso');
 $('pcOut').onclick=()=>run($('pcOut'),'…',async()=>{await call('Logout');clearTimeout(poll);show(false);$('pcState').textContent='削除しました / Deleted';});
+$('pcWipe').onclick=()=>{if(!confirm('この端末の会話の履歴を消しますか？ / Delete the history on this device?'))return;try{localStorage.removeItem(histKey());}catch(e){}items=[];$('pcLog').textContent='';$('pcNote').textContent='この端末の履歴を消しました / History deleted';};
 load();setInterval(()=>{if(!$('pcRoom').hidden&&!$('pcSend').disabled)load();},60000);})();
 </script>
 </section>

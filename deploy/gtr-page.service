@@ -4,6 +4,8 @@ After=network.target
 
 [Service]
 DynamicUser=yes
+# Settings such as GTR_OWNER_EMAILS live on the server, not in the repository.
+EnvironmentFile=-/etc/gtr-page.env
 ExecStart=/usr/local/bin/gtr page 8199
 Restart=on-failure
 NoNewPrivileges=yes
