@@ -15,9 +15,46 @@ Log in with the 6 digit code sent to your email. Only you can see your conversat
 <p><textarea id="pcText" maxlength="4000" placeholder="メッセージ / Message" rows="2" aria-label="質問 / Question" style="width:100%;font-size:1rem"></textarea><br>
 <button id="pcAdd" type="button" aria-label="ファイルを添付 / Attach files">＋ ファイル</button> <button id="pcAddDir" type="button" aria-label="フォルダーを添付 / Attach folders">＋ フォルダー</button> <button id="pcSend" type="button">送る / Send</button> <button id="pcDl" type="button">DL 保存</button> <button id="pcOut" type="button">ログアウトして削除 / Log out</button></p>
 <input id="pcFile" type="file" multiple hidden><input id="pcDir" type="file" webkitdirectory hidden>
+<p><small>添付: 文章・コード、PDF、Word(.docx)、Excel(.xlsx)、写真(文字の読み取り)。端末の中で文字だけを取り出して送ります(合計約3500文字まで)。/ Text is read on your device; only the text is sent.</small></p>
 <p id="pcNote" role="status"></p>
 </div>
 <p id="pcState" role="status"></p>
+<script>
+/* Text out of attached files, inside this browser: the file itself is never uploaded.
+   PDF and OCR parts are fetched from jsDelivr (pinned versions) only when such a file is chosen. */
+window.gtrRead=(()=>{
+const CDN='https://cdn.jsdelivr.net/npm/';
+// A .docx or .xlsx is a ZIP: read only the parts asked for, with a size limit against ZIP bombs.
+async function unzip(buf,want){const v=new DataView(buf),out={};let e=buf.byteLength-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('not a zip');
+let p=v.getUint32(e+16,true),size=0;for(let i=v.getUint16(e+10,true);i>0;i--){const how=v.getUint16(p+10,true),len=v.getUint32(p+20,true),n=v.getUint16(p+28,true),at=v.getUint32(p+42,true),name=new TextDecoder().decode(new Uint8Array(buf,p+46,n));
+p+=46+n+v.getUint16(p+30,true)+v.getUint16(p+32,true);if(!want.test(name))continue;
+const start=at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true);let data=new Blob([new Uint8Array(buf,start,len)]).stream();if(how===8)data=data.pipeThrough(new DecompressionStream('deflate-raw'));
+const chunks=[];for(const r=data.getReader();;){const{done,value}=await r.read();if(done)break;size+=value.length;if(size>3e7){r.cancel();throw new Error('too large');}chunks.push(value);}
+out[name]=await new Blob(chunks).text();}return out;}
+const xml=t=>new DOMParser().parseFromString(t,'application/xml'),all=(d,n)=>[...d.getElementsByTagNameNS('*',n)];
+async function docx(buf){const z=await unzip(buf,/^word\/document\.xml$/),d=z['word/document.xml'];if(!d)throw new Error('not a Word file');
+return all(xml(d),'p').map(p=>[...p.getElementsByTagNameNS('*','*')].map(n=>n.localName==='t'?n.textContent:n.localName==='tab'?'\t':n.localName==='br'?'\n':'').join('')).join('\n');}
+async function xlsx(buf){const z=await unzip(buf,/^xl\/(sharedStrings\.xml|worksheets\/[^/]+\.xml)$/);
+const shared=z['xl/sharedStrings.xml']?all(xml(z['xl/sharedStrings.xml']),'si').map(si=>all(si,'t').filter(t=>t.parentNode.localName!=='rPh').map(t=>t.textContent).join('')):[];
+const sheets=Object.keys(z).filter(n=>n.startsWith('xl/worksheets/')).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));if(!sheets.length)throw new Error('not an Excel file');
+return sheets.map(n=>all(xml(z[n]),'row').map(r=>all(r,'c').map(c=>{const t=c.getAttribute('t'),val=all(c,'v')[0]?.textContent??'';return t==='s'?shared[+val]??'':t==='inlineStr'?all(c,'t').map(x=>x.textContent).join(''):val;}).join('\t')).filter(l=>l.trim()).join('\n')).join('\n\n');}
+let tess,worker;
+async function ocr(image){tess||=new Promise((ok,ng)=>{const s=document.createElement('script');s.src=CDN+'tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>{tess=null;ng(new Error('OCR load failed'));};document.head.append(s);});await tess;
+worker||=await Tesseract.createWorker(['jpn','eng']);const t=(await worker.recognize(image)).data.text;
+// Tesseract puts spaces between Japanese characters.
+return t.replace(/(?<=[\u3000-\u30ff\u4e00-\u9fff\uff00-\uffef]) +(?=[\u3000-\u30ff\u4e00-\u9fff\uff00-\uffef])/g,'');}
+async function pdf(buf,limit,say){const lib=await import(CDN+'pdfjs-dist@4.10.38/legacy/build/pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc=CDN+'pdfjs-dist@4.10.38/legacy/build/pdf.worker.min.mjs';
+const doc=await lib.getDocument({data:new Uint8Array(buf),cMapUrl:CDN+'pdfjs-dist@4.10.38/cmaps/',cMapPacked:true,isEvalSupported:false}).promise;let out='';
+try{for(let i=1;i<=doc.numPages&&i<=30&&[...out].length<limit;i++){const page=await doc.getPage(i);let t=(await page.getTextContent()).items.map(x=>(x.str||'')+(x.hasEOL?'\n':'')).join('').trim();
+if(t.length<20){say('OCR '+i+' / '+doc.numPages);const base=page.getViewport({scale:1}),view=page.getViewport({scale:Math.min(2,2000/Math.max(base.width,base.height))}),c=document.createElement('canvas');c.width=view.width;c.height=view.height;await page.render({canvasContext:c.getContext('2d'),viewport:view}).promise;t=await ocr(c);}
+out+=t+'\n';}}finally{doc.destroy();}return out;}
+const OTHER=/\.(docx|xlsx|pdf|png|jpe?g|gif|webp|bmp)$/i;
+return async function(file,name,limit,say){const ext=(name.match(OTHER)||[])[1]?.toLowerCase();
+if(!ext){if(file.size>2e6)throw new Error('too large');const t=await file.text();if(t.includes('\0'))throw new Error('unsupported');return t;}
+if(file.size>2e7)throw new Error('too large');say('読み取り中 / Reading: '+name);
+if(ext==='docx')return docx(await file.arrayBuffer());if(ext==='xlsx')return xlsx(await file.arrayBuffer());if(ext==='pdf')return pdf(await file.arrayBuffer(),limit,say);return ocr(file);};
+})();
+</script>
 <script>
 (function(){const $=id=>document.getElementById(id);
 async function call(method,body){const r=await fetch('/open_gtr.Chat/'+method,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});
@@ -36,10 +73,14 @@ $('pcAddDir').onclick=()=>$('pcDir').click();
 // Never read secrets, dependencies or build output out of a chosen folder.
 const SKIP=/(^|\/)(\.git|node_modules|target|dist|build|\.ssh|\.aws)\/|(^|\/)\.env|\.(pem|key|p12|pfx|jks|keystore|asc|gpg)$|(^|\/)id_(rsa|ed25519|ecdsa)|token|secret|password|credential|パスワード|暗証/i;
 // Each choice adds to the list, so several files and several folders can be attached. Log out or send clears it.
-async function add(input){const bad=[];let total=files.reduce((n,f)=>n+[...f.text].length,0),left=0;
-for(const f of input.files){const name=f.webkitRelativePath||f.name;if(SKIP.test(name)){left++;continue;}if(files.some(x=>x.name===name))continue;
-const t=f.size<=16000?await f.text():'';const n=[...t].length;if(!t||t.includes('\0')||total+n>4000){bad.push(name);continue;}total+=n;files.push({name,text:t});}
-input.value='';$('pcNote').textContent=(files.length?'添付 / Attached: '+files.map(f=>f.name).join(', '):'')+(bad.length?' 添付できません(文章ファイル・合計4000文字まで) / Not attached: '+bad.slice(0,5).join(', ')+(bad.length>5?' …':''):'')+(left?' 鍵やビルド出力など '+left+' 件は読みません / skipped':'');}
+let reading=false;
+async function add(input){const chosen=[...input.files];input.value='';if(reading)return;reading=true;$('pcSend').disabled=true;
+const bad=[],cut=[];let total=files.reduce((n,f)=>n+[...f.text].length,0),left=0;const say=t=>$('pcNote').textContent=t;
+for(const f of chosen){const name=f.webkitRelativePath||f.name;if(SKIP.test(name)){left++;continue;}if(files.some(x=>x.name===name))continue;
+const room=3500-total;if(room<=0){bad.push(name);continue;}
+try{let t=[...(await gtrRead(f,name,room,say)).trim()];if(!t.length){bad.push(name);continue;}if(t.length>room){t=t.slice(0,room);cut.push(name);}total+=t.length;files.push({name,text:t.join('')});}catch(e){bad.push(name);}}
+reading=false;$('pcSend').disabled=false;
+say((files.length?'添付 / Attached: '+files.map(f=>f.name).join(', '):'')+(cut.length?' 長いので先頭だけ / Cut: '+cut.join(', '):'')+(bad.length?' 添付できません / Not attached: '+bad.slice(0,5).join(', ')+(bad.length>5?' …':''):'')+(left?' 鍵やビルド出力など '+left+' 件は読みません / skipped':''));}
 $('pcFile').onchange=()=>add($('pcFile'));$('pcDir').onchange=()=>add($('pcDir'));
 $('pcDl').onclick=()=>{if(!items.length){$('pcNote').textContent='会話がまだありません / Nothing to save yet';return;}gtrSave(new Blob([items.map(m=>'## '+m.role+'\n'+m.content+'\n').join('\n')],{type:'text/markdown'}),'open-gtr-chat.md');};
 $('pcOut').onclick=()=>run($('pcOut'),'…',async()=>{await call('Logout');clearTimeout(poll);show(false);$('pcState').textContent='削除しました / Deleted';});
