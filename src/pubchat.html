@@ -13,7 +13,8 @@ Importing ISO images, CDs, DVDs and Blu-ray discs is not supported.</p>
 <li>添付(文字を取り出して読む) / Attach (text is read): TXT, MD, CSV, JSON, HTML, SVG, ソースコード / source code, PDF, DOCX, XLSX, PNG, JPG, GIF, WEBP, BMP(画像は文字の読み取り / pictures: OCR)</li>
 <li>保存 / Save: 会話 MD・図 SVG, PNG, JPG / chat as MD, drawings as SVG, PNG, JPG</li>
 <li>作る・直す / Make and edit: SVG の画像とアニメーション(1回に4つまで、まとめて ZIP で保存)/ SVG pictures and animations, up to 4 at a time, all saved as one ZIP</li>
-<li>写真の生成と、MP4 などの動画ファイルは作れません / No photographic images and no video files such as MP4 are generated</li>
+<li>動く絵は MP4(5秒)で保存できます。MP4 を作れないブラウザーでは WEBM になります / Animations save as a 5-second MP4, or WEBM where the browser cannot make MP4</li>
+<li>写真のような画像の生成は、まだできません / Photographic images cannot be generated yet</li>
 </ul>
 <p><strong>ダウンロード版の「ファイル変換」 / Convert in the downloaded app (FFmpeg, LibreOffice, Ghostscript)</strong></p>
 <ul>
@@ -87,6 +88,19 @@ const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.message||'e
 let poll,items=[],files=[];function fit(){document.body.style.paddingBottom=$('pcRoom').hidden?'':$('pcRoom').offsetHeight+'px';}new ResizeObserver(fit).observe($('pcRoom'));function show(inside){$('pcLogin').hidden=inside;$('pcRoom').hidden=!inside;if(!inside){$('pcLog').textContent='';items=[];files=[];$('pcNote').textContent='';}fit();}
 async function load(){try{const d=await call('History');show(true);items=d.items;$('pcNote').textContent=d.waiting?'回答を作成中… / Thinking…':'';$('pcSend').disabled=d.waiting;$('pcState').textContent=d.waiting?'回答を作成中… / Thinking…':'';clearTimeout(poll);if(d.waiting)poll=setTimeout(load,3000);$('pcLog').textContent='';
 for(const m of d.items){const p=document.createElement('p');p.textContent=(m.role==='user'?'あなた / You: ':'AI: ')+m.content;if(m.role!=='user')draw(p,m.content);$('pcLog').appendChild(p);}$('pcLog').scrollTop=$('pcLog').scrollHeight;}catch(e){if(e.status===401)show(false);}}
+// A browser paints only the first moment of an SVG used as a picture, so every frame gets a copy
+// of the drawing whose animations are shifted to that moment.
+function frameOf(svg,t){const doc=new DOMParser().parseFromString(svg,'image/svg+xml'),root=doc.documentElement;
+for(const a of doc.querySelectorAll('animate,animateTransform,animateMotion,set')){const begin=parseFloat(a.getAttribute('begin'))||0;a.setAttribute('begin',(begin-t).toFixed(3)+'s');}
+const style=doc.createElementNS('http://www.w3.org/2000/svg','style');style.textContent='*{animation-delay:-'+t.toFixed(3)+'s !important;animation-play-state:paused !important}';root.appendChild(style);
+if(!root.getAttribute('width')){root.setAttribute('width','800');root.setAttribute('height','600');}return new XMLSerializer().serializeToString(doc);}
+const paint=svg=>new Promise((ok,ng)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=()=>ng(new Error('描けません / Could not draw'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});
+async function film(svg,say){const type=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));if(!type)throw new Error('このブラウザーは録画できません / This browser cannot record');
+const fps=12,total=fps*5,frames=[];for(let i=0;i<total;i++){say('準備中 / Preparing '+(i+1)+'/'+total);frames.push(await paint(frameOf(svg,i/fps)));}
+const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d'),put=img=>{g.fillStyle='#fff';g.fillRect(0,0,800,600);g.drawImage(img,0,0,800,600);};put(frames[0]);
+const rec=new MediaRecorder(c.captureStream(fps),{mimeType:type}),parts=[];rec.ondataavailable=e=>parts.push(e.data);const done=new Promise(ok=>rec.onstop=ok);rec.start();
+for(let i=0;i<total;i++){put(frames[i]);say('録画中 / Recording '+(i+1)+'/'+total);await new Promise(ok=>setTimeout(ok,1000/fps));}rec.stop();await done;
+const mp4=type.startsWith('video/mp4');gtrSave(new Blob(parts,{type:mp4?'video/mp4':'video/webm'}),'open-gtr.'+(mp4?'mp4':'webm'));say(mp4?'MP4 を保存しました / Saved':'このブラウザーは MP4 を作れないので WEBM で保存しました / Saved as WEBM');}
 // A drawing is shown as an <img>: scripts in it never run and it loads nothing from outside.
 function draw(p,text){const a=text.indexOf('<svg'),b=text.lastIndexOf('</svg>');if(a<0)return;
 if(b<a){p.textContent='AI: 図が途中で切れました。短い指示でもう一度試してください。/ The drawing was cut off.';return;}
@@ -94,7 +108,8 @@ let svg=text.slice(a,b+6);if(!svg.includes('xmlns='))svg=svg.replace('<svg','<sv
 const img=document.createElement('img');img.alt='AI の図 / AI drawing';img.style.cssText='display:block;width:100%;max-height:24vh;object-fit:contain;background:#fff';
 img.onerror=()=>{p.textContent='AI: 図を表示できませんでした。もう一度試してください。/ The drawing could not be shown.';};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 const button=(label,job)=>{const x=document.createElement('button');x.type='button';x.textContent=label;x.onclick=job;return x;};
-p.textContent='AI:';p.append(img,button('SVG 保存',()=>gtrSave(new Blob([svg],{type:'image/svg+xml'}),'open-gtr.svg')),' ',button('PNG 保存(静止画)',()=>{const c=document.createElement('canvas');c.width=img.naturalWidth||800;c.height=img.naturalHeight||600;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(v=>v&&gtrSave(v,'open-gtr.png'));}),' ',button('JPG 保存(静止画)',()=>{const c=document.createElement('canvas');c.width=img.naturalWidth||800;c.height=img.naturalHeight||600;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);c.toBlob(v=>v&&gtrSave(v,'open-gtr.jpg'),'image/jpeg',0.92);}));}
+p.textContent='AI:';p.append(img,button('SVG 保存',()=>gtrSave(new Blob([svg],{type:'image/svg+xml'}),'open-gtr.svg')),' ',button('PNG 保存(静止画)',()=>{const c=document.createElement('canvas');c.width=img.naturalWidth||800;c.height=img.naturalHeight||600;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(v=>v&&gtrSave(v,'open-gtr.png'));}),' ',button('JPG 保存(静止画)',()=>{const c=document.createElement('canvas');c.width=img.naturalWidth||800;c.height=img.naturalHeight||600;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);c.toBlob(v=>v&&gtrSave(v,'open-gtr.jpg'),'image/jpeg',0.92);}));
+if(/<animate|@keyframes/.test(svg)){const m=button('動画で保存(MP4・5秒)',async()=>{m.disabled=true;try{await film(svg,t=>$('pcState').textContent=t);}catch(e){$('pcState').textContent=e.message;}m.disabled=false;});p.append(' ',m);}}
 async function run(button,wait,job){button.disabled=true;$('pcState').textContent=wait;try{await job();}catch(e){$('pcState').textContent=e.message;}button.disabled=false;}
 $('pcAsk').onclick=()=>run($('pcAsk'),'送信中… / Sending…',async()=>{await call('RequestCode',{email:$('pcMail').value});$('pcState').textContent='メールを確認してください。/ Check your email.';});
 $('pcIn').onclick=()=>run($('pcIn'),'…',async()=>{await call('Verify',{email:$('pcMail').value,code:$('pcCode').value});$('pcCode').value='';$('pcState').textContent='';await load();});
