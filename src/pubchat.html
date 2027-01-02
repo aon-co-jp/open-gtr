@@ -12,7 +12,8 @@ Importing ISO images, CDs, DVDs and Blu-ray discs is not supported.</p>
 <ul>
 <li>添付(文字を取り出して読む) / Attach (text is read): TXT, MD, CSV, JSON, HTML, SVG, ソースコード / source code, PDF, DOCX, XLSX, PNG, JPG, GIF, WEBP, BMP(画像は文字の読み取り / pictures: OCR)</li>
 <li>保存 / Save: 会話 MD・図 SVG, PNG, JPG / chat as MD, drawings as SVG, PNG, JPG</li>
-<li>作る・直す / Make and edit: SVG の画像とアニメーション / SVG pictures and animations</li>
+<li>作る・直す / Make and edit: SVG の画像とアニメーション(1回に4つまで、まとめて ZIP で保存)/ SVG pictures and animations, up to 4 at a time, all saved as one ZIP</li>
+<li>写真の生成と、MP4 などの動画ファイルは作れません / No photographic images and no video files such as MP4 are generated</li>
 </ul>
 <p><strong>ダウンロード版の「ファイル変換」 / Convert in the downloaded app (FFmpeg, LibreOffice, Ghostscript)</strong></p>
 <ul>
@@ -35,7 +36,7 @@ Importing ISO images, CDs, DVDs and Blu-ray discs is not supported.</p>
 <div id="pcRoom" hidden>
 <style>#pcLog{border:2px solid #6ac;border-radius:.5rem;padding:.6rem;min-height:5rem;white-space:pre-wrap;overflow-wrap:anywhere}#pcLog:empty::before{content:"返事はここに表示されます / Replies appear here";opacity:.6}</style>
 <div id="pcLog" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>
-<p><select id="pcKind" aria-label="することを選ぶ / What to do" style="font-size:1rem"><option value="">会話 / Chat</option><option value="image">画像を作る / New picture</option><option value="image-edit">画像を直す / Change picture</option><option value="video">映像を作る / New animation</option><option value="video-edit">映像を直す / Change animation</option></select></p>
+<p><select id="pcKind" aria-label="することを選ぶ / What to do" style="font-size:1rem"><option value="">会話 / Chat</option><option value="image">画像を作る / New picture</option><option value="image-edit">画像を直す / Change picture</option><option value="video">映像を作る / New animation</option><option value="video-edit">映像を直す / Change animation</option></select> <label>数 / How many <select id="pcCount" style="font-size:1rem"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <button id="pcZip" type="button">絵と映像を全部 DL / Download all (ZIP)</button></p>
 <p><textarea id="pcText" maxlength="4000" placeholder="メッセージ / Message" rows="2" aria-label="質問 / Question" style="width:100%;font-size:1rem"></textarea><br>
 <button id="pcAdd" type="button" aria-label="ファイルを添付 / Attach files">＋ ファイル</button> <button id="pcAddDir" type="button" aria-label="フォルダーを添付 / Attach folders">＋ フォルダー</button> <button id="pcSend" type="button">送る / Send</button> <button id="pcDl" type="button">DL 保存</button> <button id="pcOut" type="button">ログアウトして削除 / Log out</button></p>
 <input id="pcFile" type="file" multiple hidden><input id="pcDir" type="file" webkitdirectory hidden>
@@ -102,7 +103,9 @@ if(!text)return;if([...text].length>4000){$('pcNote').textContent='合計4000文
 $('pcSend').disabled=true;try{// Attachments are not needed to draw. In chat mode a plain request for a picture or a video also draws.
 let kind=$('pcKind').value;const ask=$('pcText').value;
 if(!kind&&/(画像|絵|イラスト|ロゴ|映像|動画|アニメ)[^。\n]{0,15}(作|描|生成)|(draw|make|create|generate) [^.\n]{0,30}(picture|image|logo|video|animation)/i.test(ask))kind=/映像|動画|アニメ|video|animation/i.test(ask)?'video':'image';
-await call('Send',{text,kind});$('pcText').value='';files=[];await load();}catch(e){$('pcNote').textContent=e.message;$('pcSend').disabled=false;}};
+const count=kind==='image'||kind==='video'?+$('pcCount').value:1;await call('Send',{text,kind});$('pcText').value='';files=[];await load();
+// One request draws one picture, so several are asked for one after another.
+for(let n=2;n<=count;n++){let tries=0;while((await call('History')).waiting){if(++tries>200)return;await new Promise(ok=>setTimeout(ok,3000));}await call('Send',{text:text+'\n(別の案 / another version '+n+')',kind});await load();}}catch(e){$('pcNote').textContent=e.message;$('pcSend').disabled=false;}};
 $('pcAdd').onclick=()=>$('pcFile').click();
 $('pcAddDir').onclick=()=>$('pcDir').click();
 // Never read secrets, dependencies or build output out of a chosen folder.
@@ -118,6 +121,11 @@ reading=false;$('pcSend').disabled=false;
 say((files.length?'添付 / Attached: '+files.map(f=>f.name).join(', '):'')+(cut.length?' 長いので先頭だけ / Cut: '+cut.join(', '):'')+(bad.length?' 添付できません / Not attached: '+bad.slice(0,5).join(', ')+(bad.length>5?' …':''):'')+(left?' 鍵やビルド出力など '+left+' 件は読みません / skipped':''));}
 $('pcFile').onchange=()=>add($('pcFile'));$('pcDir').onchange=()=>add($('pcDir'));
 $('pcDl').onclick=()=>{if(!items.length){$('pcNote').textContent='会話がまだありません / Nothing to save yet';return;}gtrSave(new Blob([items.map(m=>'## '+m.role+'\n'+m.content+'\n').join('\n')],{type:'text/markdown'}),'open-gtr-chat.md');};
+const picture=(svg,type)=>new Promise((ok,ng)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=img.naturalWidth||800;c.height=img.naturalHeight||600;const g=c.getContext('2d');if(type==='image/jpeg'){g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);}g.drawImage(img,0,0,c.width,c.height);c.toBlob(v=>v?ok(v):ng(new Error('no picture')),type,0.92);};img.onerror=()=>ng(new Error('no picture'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});
+$('pcZip').onclick=()=>run($('pcZip'),'まとめています… / Zipping…',async()=>{const entries=[];let n=0;
+for(const m of items){if(m.role==='user')continue;const a=m.content.indexOf('<svg'),b=m.content.lastIndexOf('</svg>');if(a<0||b<a)continue;let svg=m.content.slice(a,b+6);if(!svg.includes('xmlns='))svg=svg.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');
+const name='open-gtr-'+(++n);entries.push([name+'.svg',new Blob([svg],{type:'image/svg+xml'})]);try{entries.push([name+'.png',await picture(svg,'image/png')],[name+'.jpg',await picture(svg,'image/jpeg')]);}catch(e){}}
+if(!n)throw new Error('絵や映像がまだありません / Nothing drawn yet');gtrSave(await gtrZip.zip(entries),'open-gtr-drawings.zip');$('pcState').textContent=n+' 件を保存しました / saved';});
 $('pcOut').onclick=()=>run($('pcOut'),'…',async()=>{await call('Logout');clearTimeout(poll);show(false);$('pcState').textContent='削除しました / Deleted';});
 load();setInterval(()=>{if(!$('pcRoom').hidden&&!$('pcSend').disabled)load();},60000);})();
 </script>
