@@ -3,17 +3,19 @@
 We have introduced one-time password login: no account to create, no password to remember.</strong></p>
 <p><small>メールに届く6桁の番号でログインします。会話は自分にだけ表示され、30分で自動削除します(ディスクに保存しません)。質問は、時間内(5〜21時)は作者の PC の AI、それ以外は予備のスマホの AI が VPS 経由で処理します。個人情報や秘密は書かないでください。<br>
 Log in with the 6 digit code sent to your email. Only you can see your conversation; it is deleted after 30 minutes and never written to disk. Questions go through our server to the AI on the author's PC (05:00-21:00 JST) or a standby phone. Do not write personal or secret information.</small></p>
-<p><strong>MP4・MKV・MP3・WAV は、WEB チャットでは添付も保存もできません。変換はダウンロード版の「ファイル変換」を使います。</strong><br>
-MP4, MKV, MP3 and WAV cannot be attached or saved in the web chat. To convert them, use "Convert files" in the downloaded app.</p>
-<p><strong>ISO・CD・DVD・ブルーレイの取り込みは未対応です。</strong><br>
+<p><strong>MP4・MKV・MP3・WAV の添付は、WEB チャットではできません(AI が作った動きは MP4・MKV で保存できます)。変換はダウンロード版の「ファイル変換」を使います。</strong><br>
+MP4, MKV, MP3 and WAV cannot be attached in the web chat (animations made by the AI can be saved as MP4 or MKV). To convert them, use "Convert files" in the downloaded app.</p>
+<p><strong>ISO・CD・DVD・ブルーレイの取り込みは未対応です(ISO の出力はできます)。</strong><br>
 Importing ISO images, CDs, DVDs and Blu-ray discs is not supported.</p>
 <details><summary>対応している拡張子の一覧 / Supported file types</summary>
 <p><strong>このチャット / This chat</strong></p>
 <ul>
 <li>添付(文字を取り出して読む) / Attach (text is read): TXT, MD, CSV, JSON, HTML, SVG, ソースコード / source code, PDF, DOCX, XLSX, PNG, JPG, GIF, WEBP, BMP(画像は文字の読み取り / pictures: OCR)</li>
 <li>保存 / Save: 会話 MD・図 SVG, PNG, JPG / chat as MD, drawings as SVG, PNG, JPG</li>
-<li>作る・直す / Make and edit: SVG の画像とアニメーション(1回に4つまで、まとめて ZIP で保存)/ SVG pictures and animations, up to 4 at a time, all saved as one ZIP</li>
+<li>作る・直す / Make and edit: SVG の画像とアニメーション(1回に4つまで、まとめて ZIP か ISO で保存)/ SVG pictures and animations, up to 4 at a time, all saved as one ZIP</li>
 <li>動く絵は MP4(5秒)で保存できます。MP4 を作れないブラウザーでは WEBM になります / Animations save as a 5-second MP4, or WEBM where the browser cannot make MP4</li>
+<li>MKV は対応するブラウザーだけです / MKV only where the browser supports it</li>
+<li>ISO はデータディスク用です。DVD-Video・ブルーレイ映画の形式と、ディスクへの書き込みは未対応です(書き込みは ImgBurn などで)/ The ISO is a data disc; DVD-Video or Blu-ray movie structures and burning are not supported</li>
 <li>写真のような画像の生成は、まだできません / Photographic images cannot be generated yet</li>
 </ul>
 <p><strong>ダウンロード版の「ファイル変換」 / Convert in the downloaded app (FFmpeg, LibreOffice, Ghostscript)</strong></p>
@@ -37,7 +39,7 @@ Importing ISO images, CDs, DVDs and Blu-ray discs is not supported.</p>
 <div id="pcRoom" hidden>
 <style>#pcLog{border:2px solid #6ac;border-radius:.5rem;padding:.6rem;min-height:5rem;white-space:pre-wrap;overflow-wrap:anywhere}#pcLog:empty::before{content:"返事はここに表示されます / Replies appear here";opacity:.6}</style>
 <div id="pcLog" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>
-<p><select id="pcKind" aria-label="することを選ぶ / What to do" style="font-size:1rem"><option value="">会話 / Chat</option><option value="image">画像を作る / New picture</option><option value="image-edit">画像を直す / Change picture</option><option value="video">映像を作る / New animation</option><option value="video-edit">映像を直す / Change animation</option></select> <label>数 / How many <select id="pcCount" style="font-size:1rem"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <button id="pcZip" type="button">絵と映像を全部 DL / Download all (ZIP)</button></p>
+<p><select id="pcKind" aria-label="することを選ぶ / What to do" style="font-size:1rem"><option value="">会話 / Chat</option><option value="image">画像を作る / New picture</option><option value="image-edit">画像を直す / Change picture</option><option value="video">映像を作る / New animation</option><option value="video-edit">映像を直す / Change animation</option></select> <label>数 / How many <select id="pcCount" style="font-size:1rem"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <button id="pcZip" type="button">絵と映像を全部 DL / Download all (ZIP)</button> <button id="pcIso" type="button">ISO で DL(データディスク)</button></p>
 <p><textarea id="pcText" maxlength="4000" placeholder="メッセージ / Message" rows="2" aria-label="質問 / Question" style="width:100%;font-size:1rem"></textarea><br>
 <button id="pcAdd" type="button" aria-label="ファイルを添付 / Attach files">＋ ファイル</button> <button id="pcAddDir" type="button" aria-label="フォルダーを添付 / Attach folders">＋ フォルダー</button> <button id="pcSend" type="button">送る / Send</button> <button id="pcDl" type="button">DL 保存</button> <button id="pcOut" type="button">ログアウトして削除 / Log out</button></p>
 <input id="pcFile" type="file" multiple hidden><input id="pcDir" type="file" webkitdirectory hidden>
@@ -82,10 +84,35 @@ if(ext==='docx')return docx(await file.arrayBuffer());if(ext==='xlsx')return xls
 })();
 </script>
 <script>
+/* Files to an ISO 9660 image with Joliet long names: a data disc, not a DVD-Video or Blu-ray movie disc. */
+window.gtrIso=entries=>{const S=2048,now=new Date();
+const both32=(v,o,d)=>{d.setUint32(o,v,true);d.setUint32(o+4,v,false);},both16=(v,o,d)=>{d.setUint16(o,v,true);d.setUint16(o+2,v,false);};
+const ascii=t=>Uint8Array.from(t,ch=>ch.charCodeAt(0)),ucs=t=>{const b=new Uint8Array(t.length*2);for(let i=0;i<t.length;i++){b[i*2]=t.charCodeAt(i)>>8;b[i*2+1]=t.charCodeAt(i)&255;}return b;};
+const files=entries.map(([name,blob],i)=>{if(blob.size>=2**32)throw new Error('1 ファイルは 4GB まで / 4GB per file');const ext=(name.split('.').pop()||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,3);
+return{blob,short:ascii('F'+String(i+1).padStart(4,'0')+'.'+ext+';1'),long:ucs(name.replace(/[\/\\*:;?\x00-\x1f]/g,'_').slice(0,60))};});
+const record=(id,lba,size,dir)=>{const len=33+id.length+(id.length%2?0:1),b=new Uint8Array(len),d=new DataView(b.buffer);b[0]=len;both32(lba,2,d);both32(size,10,d);
+b.set([now.getUTCFullYear()-1900,now.getUTCMonth()+1,now.getUTCDate(),now.getUTCHours(),now.getUTCMinutes(),now.getUTCSeconds(),0],18);b[25]=dir?2:0;both16(1,28,d);b[32]=id.length;b.set(id,33);return b;};
+const order=(x,y)=>{for(let i=0;i<Math.min(x.length,y.length);i++)if(x[i]!==y[i])return x[i]-y[i];return x.length-y.length;};
+const folder=(key,self,size)=>{const sectors=[new Uint8Array(S)];let used=0;
+for(const r of[record(Uint8Array.of(0),self,size,true),record(Uint8Array.of(1),self,size,true),...[...files].sort((a,b)=>order(a[key],b[key])).map(f=>record(f[key],f.lba||0,f.blob.size,false))]){if(used+r.length>S){sectors.push(new Uint8Array(S));used=0;}sectors[sectors.length-1].set(r,used);used+=r.length;}return sectors;};
+const ps=folder('short',0,0).length,ls=folder('long',0,0).length,proot=23,lroot=proot+ps;let total=lroot+ls;for(const f of files){f.lba=total;total+=Math.ceil(f.blob.size/S);}
+const volume=(kind,root,size,table,joliet)=>{const b=new Uint8Array(S),d=new DataView(b.buffer);b[0]=kind;b.set(ascii('CD001'),1);b[6]=1;
+const text=(o,len,t)=>{if(joliet){for(let i=0;i+1<len;i+=2)b[o+i+1]=32;b.set(ucs(t).slice(0,len),o);}else{b.fill(32,o,o+len);b.set(ascii(t).slice(0,len),o);}};
+text(8,32,'');text(40,32,'OPEN_GTR');both32(total,80,d);if(joliet)b.set([0x25,0x2f,0x45],88);both16(1,120,d);both16(1,124,d);both16(S,128,d);both32(10,132,d);
+d.setUint32(140,table,true);d.setUint32(148,table+1,false);b.set(record(Uint8Array.of(0),root,size,true),156);
+for(const[o,len]of[[190,128],[318,128],[446,128],[574,128],[702,37],[739,37],[776,37]])text(o,len,'');
+for(const o of[813,830,847,864])b.set(ascii('0000000000000000'),o);b[881]=1;return b;};
+const pathTable=(root,little)=>{const b=new Uint8Array(S),d=new DataView(b.buffer);b[0]=1;d.setUint32(2,root,little);d.setUint16(6,1,little);return b;};
+const end=new Uint8Array(S);end[0]=255;end.set(ascii('CD001'),1);end[6]=1;
+const parts=[new Uint8Array(16*S),volume(1,proot,ps*S,19,false),volume(2,lroot,ls*S,21,true),end,pathTable(proot,true),pathTable(proot,false),pathTable(lroot,true),pathTable(lroot,false),...folder('short',proot,ps*S),...folder('long',lroot,ls*S)];
+for(const f of files){parts.push(f.blob);const rest=(S-f.blob.size%S)%S;if(rest)parts.push(new Uint8Array(rest));}
+return new Blob(parts,{type:'application/x-iso9660-image'});};
+</script>
+<script>
 (function(){const $=id=>document.getElementById(id);
 async function call(method,body){const r=await fetch('/open_gtr.Chat/'+method,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});
 const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.message||'error');e.status=r.status;throw e;}return d;}
-let poll,items=[],files=[];function fit(){document.body.style.paddingBottom=$('pcRoom').hidden?'':$('pcRoom').offsetHeight+'px';}new ResizeObserver(fit).observe($('pcRoom'));function show(inside){$('pcLogin').hidden=inside;$('pcRoom').hidden=!inside;if(!inside){$('pcLog').textContent='';items=[];files=[];$('pcNote').textContent='';}fit();}
+let poll,items=[],files=[],movies=[];function fit(){document.body.style.paddingBottom=$('pcRoom').hidden?'':$('pcRoom').offsetHeight+'px';}new ResizeObserver(fit).observe($('pcRoom'));function show(inside){$('pcLogin').hidden=inside;$('pcRoom').hidden=!inside;if(!inside){$('pcLog').textContent='';items=[];files=[];movies=[];$('pcNote').textContent='';}fit();}
 async function load(){try{const d=await call('History');show(true);items=d.items;$('pcNote').textContent=d.waiting?'回答を作成中… / Thinking…':'';$('pcSend').disabled=d.waiting;$('pcState').textContent=d.waiting?'回答を作成中… / Thinking…':'';clearTimeout(poll);if(d.waiting)poll=setTimeout(load,3000);$('pcLog').textContent='';
 for(const m of d.items){const p=document.createElement('p');p.textContent=(m.role==='user'?'あなた / You: ':'AI: ')+m.content;if(m.role!=='user')draw(p,m.content);$('pcLog').appendChild(p);}$('pcLog').scrollTop=$('pcLog').scrollHeight;}catch(e){if(e.status===401)show(false);}}
 // A browser paints only the first moment of an SVG used as a picture, so every frame gets a copy
@@ -95,12 +122,13 @@ for(const a of doc.querySelectorAll('animate,animateTransform,animateMotion,set'
 const style=doc.createElementNS('http://www.w3.org/2000/svg','style');style.textContent='*{animation-delay:-'+t.toFixed(3)+'s !important;animation-play-state:paused !important}';root.appendChild(style);
 if(!root.getAttribute('width')){root.setAttribute('width','800');root.setAttribute('height','600');}return new XMLSerializer().serializeToString(doc);}
 const paint=svg=>new Promise((ok,ng)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=()=>ng(new Error('描けません / Could not draw'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});
-async function film(svg,say){const type=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));if(!type)throw new Error('このブラウザーは録画できません / This browser cannot record');
+const MKV=['video/x-matroska;codecs=avc1','video/x-matroska;codecs=vp9','video/x-matroska'];
+async function film(svg,say,mkv){const type=(mkv?MKV:['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm']).find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));if(!type)throw new Error('このブラウザーは録画できません / This browser cannot record');
 const fps=12,total=fps*5,frames=[];for(let i=0;i<total;i++){say('準備中 / Preparing '+(i+1)+'/'+total);frames.push(await paint(frameOf(svg,i/fps)));}
 const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d'),put=img=>{g.fillStyle='#fff';g.fillRect(0,0,800,600);g.drawImage(img,0,0,800,600);};put(frames[0]);
 const rec=new MediaRecorder(c.captureStream(fps),{mimeType:type}),parts=[];rec.ondataavailable=e=>parts.push(e.data);const done=new Promise(ok=>rec.onstop=ok);rec.start();
 for(let i=0;i<total;i++){put(frames[i]);say('録画中 / Recording '+(i+1)+'/'+total);await new Promise(ok=>setTimeout(ok,1000/fps));}rec.stop();await done;
-const mp4=type.startsWith('video/mp4');gtrSave(new Blob(parts,{type:mp4?'video/mp4':'video/webm'}),'open-gtr.'+(mp4?'mp4':'webm'));say(mp4?'MP4 を保存しました / Saved':'このブラウザーは MP4 を作れないので WEBM で保存しました / Saved as WEBM');}
+const ext=mkv?'mkv':type.startsWith('video/mp4')?'mp4':'webm',movie=new Blob(parts,{type:type.split(';')[0]});movies.push(['open-gtr-movie-'+(movies.length+1)+'.'+ext,movie]);gtrSave(movie,'open-gtr.'+ext);say(ext==='webm'?'このブラウザーは MP4 を作れないので WEBM で保存しました / Saved as WEBM':ext.toUpperCase()+' を保存しました / Saved');}
 // A drawing is shown as an <img>: scripts in it never run and it loads nothing from outside.
 function draw(p,text){const a=text.indexOf('<svg'),b=text.lastIndexOf('</svg>');if(a<0)return;
 if(b<a){p.textContent='AI: 図が途中で切れました。短い指示でもう一度試してください。/ The drawing was cut off.';return;}
@@ -109,7 +137,7 @@ const img=document.createElement('img');img.alt='AI の図 / AI drawing';img.sty
 img.onerror=()=>{p.textContent='AI: 図を表示できませんでした。もう一度試してください。/ The drawing could not be shown.';};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 const button=(label,job)=>{const x=document.createElement('button');x.type='button';x.textContent=label;x.onclick=job;return x;};
 p.textContent='AI:';p.append(img,button('SVG 保存',()=>gtrSave(new Blob([svg],{type:'image/svg+xml'}),'open-gtr.svg')),' ',button('PNG 保存(静止画)',()=>{const c=document.createElement('canvas');c.width=img.naturalWidth||800;c.height=img.naturalHeight||600;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(v=>v&&gtrSave(v,'open-gtr.png'));}),' ',button('JPG 保存(静止画)',()=>{const c=document.createElement('canvas');c.width=img.naturalWidth||800;c.height=img.naturalHeight||600;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);c.toBlob(v=>v&&gtrSave(v,'open-gtr.jpg'),'image/jpeg',0.92);}));
-if(/<animate|@keyframes/.test(svg)){const m=button('動画で保存(MP4・5秒)',async()=>{m.disabled=true;try{await film(svg,t=>$('pcState').textContent=t);}catch(e){$('pcState').textContent=e.message;}m.disabled=false;});p.append(' ',m);}}
+if(/<animate|@keyframes/.test(svg)){const m=button('動画で保存(MP4・5秒)',async()=>{m.disabled=true;try{await film(svg,t=>$('pcState').textContent=t);}catch(e){$('pcState').textContent=e.message;}m.disabled=false;});p.append(' ',m);if(window.MediaRecorder&&MKV.some(t=>MediaRecorder.isTypeSupported(t))){const k=button('MKV 保存',async()=>{k.disabled=true;try{await film(svg,t=>$('pcState').textContent=t,true);}catch(e){$('pcState').textContent=e.message;}k.disabled=false;});p.append(' ',k);}}}
 async function run(button,wait,job){button.disabled=true;$('pcState').textContent=wait;try{await job();}catch(e){$('pcState').textContent=e.message;}button.disabled=false;}
 $('pcAsk').onclick=()=>run($('pcAsk'),'送信中… / Sending…',async()=>{await call('RequestCode',{email:$('pcMail').value});$('pcState').textContent='メールを確認してください。/ Check your email.';});
 $('pcIn').onclick=()=>run($('pcIn'),'…',async()=>{await call('Verify',{email:$('pcMail').value,code:$('pcCode').value});$('pcCode').value='';$('pcState').textContent='';await load();});
@@ -137,10 +165,12 @@ say((files.length?'添付 / Attached: '+files.map(f=>f.name).join(', '):'')+(cut
 $('pcFile').onchange=()=>add($('pcFile'));$('pcDir').onchange=()=>add($('pcDir'));
 $('pcDl').onclick=()=>{if(!items.length){$('pcNote').textContent='会話がまだありません / Nothing to save yet';return;}gtrSave(new Blob([items.map(m=>'## '+m.role+'\n'+m.content+'\n').join('\n')],{type:'text/markdown'}),'open-gtr-chat.md');};
 const picture=(svg,type)=>new Promise((ok,ng)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=img.naturalWidth||800;c.height=img.naturalHeight||600;const g=c.getContext('2d');if(type==='image/jpeg'){g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);}g.drawImage(img,0,0,c.width,c.height);c.toBlob(v=>v?ok(v):ng(new Error('no picture')),type,0.92);};img.onerror=()=>ng(new Error('no picture'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});
-$('pcZip').onclick=()=>run($('pcZip'),'まとめています… / Zipping…',async()=>{const entries=[];let n=0;
+const everything=async()=>{const entries=[];let n=0;
 for(const m of items){if(m.role==='user')continue;const a=m.content.indexOf('<svg'),b=m.content.lastIndexOf('</svg>');if(a<0||b<a)continue;let svg=m.content.slice(a,b+6);if(!svg.includes('xmlns='))svg=svg.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');
 const name='open-gtr-'+(++n);entries.push([name+'.svg',new Blob([svg],{type:'image/svg+xml'})]);try{entries.push([name+'.png',await picture(svg,'image/png')],[name+'.jpg',await picture(svg,'image/jpeg')]);}catch(e){}}
-if(!n)throw new Error('絵や映像がまだありません / Nothing drawn yet');gtrSave(await gtrZip.zip(entries),'open-gtr-drawings.zip');$('pcState').textContent=n+' 件を保存しました / saved';});
+if(!n)throw new Error('絵や映像がまだありません / Nothing drawn yet');return[...entries,...movies];};
+const all=(id,job,name)=>{$(id).onclick=()=>run($(id),'まとめています… / Packing…',async()=>{const entries=await everything();gtrSave(await job(entries),name);$('pcState').textContent=entries.length+' ファイルを保存しました / files saved';});};
+all('pcZip',e=>gtrZip.zip(e),'open-gtr-drawings.zip');all('pcIso',e=>gtrIso(e),'open-gtr-disc.iso');
 $('pcOut').onclick=()=>run($('pcOut'),'…',async()=>{await call('Logout');clearTimeout(poll);show(false);$('pcState').textContent='削除しました / Deleted';});
 load();setInterval(()=>{if(!$('pcRoom').hidden&&!$('pcSend').disabled)load();},60000);})();
 </script>
