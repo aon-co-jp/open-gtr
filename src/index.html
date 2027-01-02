@@ -43,6 +43,10 @@
 <p><small>自分の PC で変換します。スマホからはメールのコードでログインして使えます(Web アドレスの変換は PC 上だけ)。/ Your own PC converts. From a phone, log in with the mailed code (web addresses only on the PC).</small></p>
 <p>画像・音声・動画は FFmpeg で相互変換します(動画から音声や GIF も作れます)。Word・Excel・HTML・Web ページ → PDF、PDF → 画像・Word・Excel・HTML。LibreOffice(文書)、Ghostscript(PDF)、Chrome か Edge(Web)を使います。PDF から Excel・Word への変換は、レイアウトが崩れることがあります。画像だけの PDF の文字は読めません。<br>
 Images, audio and video convert with FFmpeg (a video can also become sound or GIF). Office files and web pages to PDF; PDF to images, Word, Excel or HTML. Layout may change, and scanned PDFs have no text to read.</p>
+<p><strong>MP4・MKV・MP3・WAV は、WEB チャットでは添付も保存もできません。変換はダウンロード版の「ファイル変換」を使います。</strong><br>
+MP4, MKV, MP3 and WAV cannot be attached or saved in the web chat. To convert them, use "Convert files" in the downloaded app.</p>
+<p><strong>ISO・CD・DVD・ブルーレイの取り込みは未対応です。</strong><br>
+Importing ISO images, CDs, DVDs and Blu-ray discs is not supported.</p>
 <input id="cf" type="file">
 <input id="cu" type="url" placeholder="または Web ページのアドレス / or a web address (https://...)">
 <label>変換先 / To <select id="ct"><optgroup label="文書 / Documents"><option value="pdf">PDF</option><option value="docx">DOCX</option><option value="xlsx">XLSX</option><option value="html">HTML</option></optgroup><optgroup label="画像 / Images"><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WEBP</option><option value="bmp">BMP</option><option value="gif">GIF</option><option value="tiff">TIFF</option></optgroup><optgroup label="音声 / Audio"><option value="mp3">MP3</option><option value="wav">WAV</option><option value="flac">FLAC</option><option value="m4a">M4A</option><option value="ogg">OGG</option><option value="opus">OPUS</option></optgroup><optgroup label="動画 / Video"><option value="mp4">MP4</option><option value="mkv">MKV</option><option value="webm">WEBM</option><option value="mov">MOV</option><option value="avi">AVI</option></optgroup></select></label>
