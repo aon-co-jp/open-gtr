@@ -9,7 +9,8 @@ Linux:    Environment="OLLAMA_ORIGINS=https://open-gtr.com,https://www.open-gtr.
 <p><button type="button" id="cn">Ollama に接続 / Connect</button> <select id="md" aria-label="model"></select> <span id="st" role="status"></span></p>
 <p><label>進め方 / Mode <select id="way"><option value="">チャット / Chat</option><option value="dev">資料をもとに一緒に開発 / Build together</option><option value="learn">レッスンを受けながら開発 / Build and learn</option></select></label>
 <br><small>WEB サイト、スマホアプリ、デバイスドライバー、組み込み、OS、行政システムなどの資料を、貼り付けか添付で渡してください。/ Paste or attach project documents (web, mobile, drivers, embedded, OS, e-government).</small></p>
-<div id="log" style="white-space:pre-wrap;max-height:24rem;overflow-y:auto"></div>
+<style>#log{border:2px solid #6ac;border-radius:.5rem;padding:.6rem;min-height:5rem;white-space:pre-wrap;overflow-wrap:anywhere}#log:empty::before{content:"返事はここに表示されます / Replies appear here";opacity:.6}</style>
+<div id="log" style="max-height:24rem;overflow-y:auto"></div>
 <form id="fm"><textarea id="tx" rows="3" style="width:100%;box-sizing:border-box" placeholder="メッセージ / Message" aria-label="message"></textarea>
 <p><button style="font-size:1rem;min-height:2.4rem;min-width:8em">送る / Send</button></p>
 <p><label>ファイル(複数可)/ Files <input type="file" id="fl" multiple></label><br>
@@ -57,7 +58,7 @@ $('cn').onclick=connect;
 const b64=f=>new Promise((ok,ng)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=ng;r.readAsDataURL(f);});
 $('fm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{
  if(!$('fl').files.length&&!$('fd').files.length&&talk($('tx').value.trim())){$('tx').value='';return;}
- if(!$('md').value&&!await connect()){if(start){asked=lesson;lesson='';}start=false;return;}
+ if(!$('md').value&&!await connect()){add('open-gtr','Ollama に接続できないため、返事できません。作者の PC の AI は、ページ上部のチャットをご利用ください。/ Cannot reach Ollama. Use the chat at the top of the page.');if(start){asked=lesson;lesson='';}start=false;return;}
  let text=$('tx').value.trim();const images=[],names=[];
  for(const f of $('fl').files){const img=f.type.startsWith('image/');if(f.size>(img?8e6:2e5)){say('大きすぎます / Too large: '+f.name);return;}
   if(img)images.push(await b64(f));else{const t=await f.text();if(t.includes('\0')){say('読めない形式です / Unsupported: '+f.name);return;}text+=`\n\n--- ${gtrZip.path(f)} ---\n${t}`;}names.push(gtrZip.path(f));}
