@@ -2,7 +2,10 @@
 //! model servers (the PC and phones, each reached through its own SSH tunnel).
 //! Dead devices are skipped, the least busy one is used, and on failure the next
 //! one is tried. The request body is forwarded unchanged.
-use poem::{get, handler, http::StatusCode, post, web::Data, Body, EndpointExt, Response, Route};
+//!
+//! Ports listed in `GTR_ROUTER_OWNER_PORTS` (for example `4602`) answer only
+//! requests with the header `x-gtr-owner: 1`. Empty or unset: all are shared.
+use poem::{get, handler, http::{HeaderMap, StatusCode}, post, web::Data, Body, EndpointExt, Response, Route};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -64,13 +67,22 @@ fn alive(port: u16) -> bool {
     ureq::get(&format!("http://127.0.0.1:{port}/health")).timeout(Duration::from_secs(2)).call().is_ok()
 }
 
-fn forward(backends: &[Backend], body: &str) -> (u16, String) {
+/// `GTR_ROUTER_OWNER_PORTS`: comma separated tunnel ports kept for the owner.
+pub fn parse_ports(text: &str) -> Vec<u16> {
+    text.split(',').filter_map(|p| p.trim().parse().ok()).collect()
+}
+
+fn may_use(port: u16, owner: bool, owner_ports: &[u16]) -> bool {
+    owner || !owner_ports.contains(&port)
+}
+
+fn forward(backends: &[Backend], body: &str, owner: bool) -> (u16, String) {
     // A drawing is long: give it more time than a short answer.
     let long = serde_json::from_str::<serde_json::Value>(body).is_ok_and(|r| r["max_tokens"].as_u64().unwrap_or(0) > 600);
     let wait = Duration::from_secs(if long { 450 } else { 115 });
     for i in order(backends, is_heavy(body)) {
         let backend = &backends[i];
-        if !alive(backend.port) {
+        if !may_use(backend.port, owner, &parse_ports(&std::env::var("GTR_ROUTER_OWNER_PORTS").unwrap_or_default())) || !alive(backend.port) {
             continue;
         }
         backend.busy.fetch_add(1, Ordering::SeqCst);
@@ -163,14 +175,15 @@ fn fallback(body: &str, file: &str) -> (u16, String) {
 }
 
 #[handler]
-async fn complete(body: Body, Data(backends): Data<&Arc<Vec<Backend>>>) -> Response {
+async fn complete(headers: &HeaderMap, body: Body, Data(backends): Data<&Arc<Vec<Backend>>>) -> Response {
+    let owner = headers.get("x-gtr-owner").is_some_and(|v| v == "1");
     let backends = backends.clone();
     let bytes = match body.into_bytes_limit(MAX_BODY).await {
         Ok(bytes) => bytes,
         Err(_) => return Response::builder().status(StatusCode::PAYLOAD_TOO_LARGE).finish(),
     };
     let request: String = String::from_utf8_lossy(&bytes).into_owned();
-    let (code, text): (u16, String) = tokio::task::spawn_blocking(move || forward(&backends, &request))
+    let (code, text): (u16, String) = tokio::task::spawn_blocking(move || forward(&backends, &request, owner))
         .await
         .unwrap_or((500, String::new()));
     Response::builder()
@@ -225,6 +238,16 @@ pub fn app() -> Result<impl poem::Endpoint, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn owner_ports_are_only_for_the_owner() {
+        let ports = parse_ports("4602, x,4603");
+        assert_eq!(ports, [4602, 4603]);
+        assert!(!may_use(4602, false, &ports));
+        assert!(may_use(4602, true, &ports));
+        assert!(may_use(4601, false, &ports));
+        assert!(may_use(4602, false, &[]));
+    }
 
     #[test]
     fn idle_and_strong_devices_come_first() {

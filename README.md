@@ -124,3 +124,15 @@ Pick VRAM and system RAM in the page (`gtr web` can detect them). Rough estimate
 - 音声は1つの声につき7本まで(1本20MB)。本人または許可を得た声だけ登録する。
 - サーバーの設定: `GTR_SMTP_URL`・`GTR_MAIL_FROM`(メール送信)、`GTR_ADMIN_EMAILS`、`GTR_PUBLIC_HOSTS`、`GTR_VOICE_DIR`。
 - 声の合成は `GTR_VOICE_CMD` のプログラム(引数: 声のフォルダー、文章ファイル、出力 WAV)が行う。エンジンは同梱していない。
+
+## 端末を自分専用にする(任意)
+
+コードを直さず、環境変数だけで設定できます。未設定なら、全端末を全員で使います。
+
+| 設定する所 | 環境変数 | 例 |
+|---|---|---|
+| `gtr router` | `GTR_ROUTER_BACKENDS`(ポート:強さ) | `4601:7,4602:3` |
+| `gtr router` | `GTR_ROUTER_OWNER_PORTS`(自分専用のポート) | `4602` |
+| `gtr page` | `GTR_OWNER_EMAILS`(本人のアドレス) | `you@example.com` |
+
+自分専用の端末は、本人のアドレスで公開チャットにログインしたときだけ使われます。ルーターは 127.0.0.1 のみで待ち受けるため、外部には公開しないでください。モデルのライセンスは利用者が確認してください。

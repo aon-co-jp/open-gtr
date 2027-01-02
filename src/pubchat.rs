@@ -9,7 +9,7 @@ use poem::{
     IntoResponse, Response,
 };
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -38,11 +38,19 @@ pub struct Chat {
     rooms: Mutex<HashMap<String, Room>>,
     /// Sender IP and time of every code mail in the last hour.
     mails: Mutex<Vec<(String, Instant)>>,
+    /// Sessions of the addresses in `GTR_OWNER_EMAILS`, kept in memory only.
+    owners: Mutex<HashSet<String>>,
+}
+
+/// Is this address in the comma separated list?
+fn listed(email: &str, list: &str) -> bool {
+    let email = email.trim().to_ascii_lowercase();
+    !email.is_empty() && list.split(',').any(|a| a.trim().to_ascii_lowercase() == email)
 }
 
 impl Chat {
     fn new() -> Self {
-        Chat { auth: Auth::anyone(), rooms: Default::default(), mails: Default::default() }
+        Chat { auth: Auth::anyone(), rooms: Default::default(), mails: Default::default(), owners: Default::default() }
     }
 
     fn may_mail(&self, ip: &str) -> bool {
@@ -105,6 +113,9 @@ impl Chat {
 
     fn forget(&self, token: &str) {
         self.auth.logout(token);
+        if let Ok(mut owners) = self.owners.lock() {
+            owners.remove(token);
+        }
         if let Ok(mut rooms) = self.rooms.lock() {
             rooms.remove(token);
         }
@@ -160,10 +171,11 @@ fn prepare(mut messages: Vec<Value>, kind: &str) -> (Vec<Value>, u32) {
     (vec![json!({ "role": "system", "content": system }), json!({ "role": "user", "content": request })], 1500)
 }
 
-fn model_answer((messages, max_tokens): (Vec<Value>, u32)) -> Option<String> {
+fn model_answer((messages, max_tokens): (Vec<Value>, u32), owner: bool) -> Option<String> {
     let reply = ureq::post("http://127.0.0.1:4609/v1/chat/completions")
         .timeout(Duration::from_secs(480))
         .set("content-type", "application/json")
+        .set("x-gtr-owner", if owner { "1" } else { "0" })
         .send_string(&json!({ "model": "default", "messages": messages, "max_tokens": max_tokens, "gtr_strong": true }).to_string())
         .ok()?
         .into_string()
@@ -209,6 +221,11 @@ pub async fn call(Path(method): Path<String>, headers: &HeaderMap, Data(chat): D
         }
         "Verify" => match chat.auth.verify(&field("email"), &field("code")) {
             Some(token) => {
+                if listed(&field("email"), &std::env::var("GTR_OWNER_EMAILS").unwrap_or_default()) {
+                    if let Ok(mut owners) = chat.owners.lock() {
+                        owners.insert(token.clone());
+                    }
+                }
                 let cookie = format!("{}={token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600", chat.auth.cookie_name());
                 let mut response = out(StatusCode::OK, json!({}));
                 if let Ok(value) = cookie.parse() {
@@ -240,8 +257,9 @@ pub async fn call(Path(method): Path<String>, headers: &HeaderMap, Data(chat): D
                     };
                     // Answered in the background: a proxy would cut a long request. The page polls History.
                     let (worker, room) = (chat.clone(), token.clone());
+                    let owner = chat.owners.lock().is_ok_and(|o| o.contains(&token));
                     tokio::task::spawn_blocking(move || {
-                        let answer = model_answer(messages);
+                        let answer = model_answer(messages, owner);
                         worker.answered(&room, Some(answer.as_deref().unwrap_or("AI に接続できません。/ The AI is not available.")));
                     });
                     out(StatusCode::OK, json!({}))
@@ -275,6 +293,13 @@ mod tests {
         chat.forget("a");
         chat.answered("a", Some("late"));
         assert!(chat.history("a").is_empty());
+    }
+
+    #[test]
+    fn only_listed_addresses_are_owners() {
+        assert!(listed(" Me@Example.com ", "a@example.com, me@example.com"));
+        assert!(!listed("other@example.com", "me@example.com"));
+        assert!(!listed("", ""));
     }
 
     #[test]
