@@ -1,4 +1,4 @@
-# Termux phone node: serve the largest Qwen2.5 this phone runs fast enough and keep the VPS tunnel up.
+# Termux phone node: serve Qwen2.5 1.5B or 0.5B (Apache-2.0, fine for the public chat; 3B is non-commercial) and keep the VPS tunnel up.
 # Install once: sh phone.sh install   (host, port, key and known_hosts come from the earlier setup)
 g=$HOME/gtr
 if [ "${1:-}" = install ]; then
@@ -15,7 +15,7 @@ d=$HOME/storage/downloads/gtr
 termux-wake-lock
 model() { echo "Qwen2.5-$1-Instruct-Q4_K_M.gguf"; }
 gb=$(awk '/^MemTotal/{print int($2/1048576)}' /proc/meminfo)
-if [ "$gb" -ge 10 ]; then want="3B 1.5B 0.5B"; elif [ "$gb" -ge 6 ]; then want="1.5B 0.5B"; else want="0.5B"; fi
+if [ "$gb" -ge 10 ]; then want="1.5B 0.5B"; elif [ "$gb" -ge 6 ]; then want="1.5B 0.5B"; else want="0.5B"; fi
 have=""
 for s in $want; do m=$(model $s); if [ -s "$g/$m" ] || [ -s "$d/$m" ]; then have="$have $s"; fi; done
 set -- $have
