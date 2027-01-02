@@ -13,7 +13,8 @@ if [ "${1:-}" = install ]; then
 fi
 d=$HOME/storage/downloads/gtr
 termux-wake-lock
-model() { if [ "$1" = 4B ]; then echo "Qwen3.5-4B-Q4_K_M.gguf"; else echo "Qwen2.5-$1-Instruct-Q4_K_M.gguf"; fi; }
+# Q4_0 runs faster on ARM CPUs with dotprod, so it wins when it is there.
+model() { if [ "$1" = 4B ] && [ -s "$g/Qwen3.5-4B-Q4_0.gguf" ]; then echo "Qwen3.5-4B-Q4_0.gguf"; elif [ "$1" = 4B ]; then echo "Qwen3.5-4B-Q4_K_M.gguf"; else echo "Qwen2.5-$1-Instruct-Q4_K_M.gguf"; fi; }
 gb=$(awk '/^MemTotal/{print int($2/1048576)}' /proc/meminfo)
 if [ "$gb" -ge 10 ]; then want="4B 1.5B 0.5B"; elif [ "$gb" -ge 6 ]; then want="1.5B 0.5B"; else want="0.5B"; fi
 have=""
