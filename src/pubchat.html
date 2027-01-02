@@ -3,9 +3,8 @@
 <h2>open-gtr の AI とチャット / Chat with the open-gtr AI</h2>
 <p><strong>アカウントを作らず、パスワードを覚えなくて良いワンタイムパスワードログイン方式を導入いたしました。<br>
 We have introduced one-time password login: no account to create, no password to remember.</strong></p>
-<p class="pcMaint" role="status" style="padding:.6rem;border:2px solid #c60;background:#fff3cd;color:#000;font-weight:bold">⚠ AI モデル(LLM)入れ替えのメンテナンス中です。回答が遅い、または返らないことがあります。<br>Maintenance: we are switching AI models (LLM). Replies may be slow or unavailable.</p>
-<p id="pcMaint" role="status" hidden><strong>ただいま AI(LLM)の入れ替え・メンテナンス中です。しばらくしてからお試しください。<br>The AI (LLM) is being replaced or maintained. Please try again later.</strong></p>
-<style>#pcMaint:not([hidden]){display:block!important;border:2px solid #b45309;background:#fef3c7;color:#000;border-radius:6px;padding:.5rem}</style>
+<p id="pcMaint" class="pcMaint" role="status" hidden></p>
+<style>#pcMaint:not([hidden]){display:block!important;white-space:pre-line;border:2px solid #b45309;background:#fef3c7;color:#000;border-radius:6px;padding:.5rem}</style>
 <p><small>メールに届く6桁の番号でログインします。会話は自分にだけ表示され、1回のログインは2時間までで、会話の履歴はこの端末のブラウザーに保存し、サーバーのディスクには保存しません(運営者本人は時間無制限)。質問は、時間内(毎日 5:00〜20:30、日本時間)は作者の PC の AI、それ以外は予備のスマホの AI が VPS 経由で処理します。個人情報や秘密は書かないでください。<br>
 Log in with the 6 digit code sent to your email. Only you can see your conversation; a login lasts up to 2 hours and messages are deleted after 2 hours, never written to disk (no time limit for the site owner). History is kept in this browser; the server never writes it to disk. Questions go through our server to the AI on the author's PC (05:00-20:30 JST) or a standby phone. Do not write personal or secret information.</small></p>
 <p><strong>MP4・MKV・MP3・WAV の添付は、WEB チャットではできません(AI が作った動きは MP4・MKV で保存できます)。変換はダウンロード版の「ファイル変換」を使います。</strong><br>
@@ -192,7 +191,7 @@ all('pcZip',e=>gtrZip.zip(e),'open-gtr-drawings.zip');all('pcIso',e=>gtrIso(e),'
 $('pcOut').onclick=()=>run($('pcOut'),'…',async()=>{await call('Logout');clearTimeout(poll);show(false);$('pcState').textContent='削除しました / Deleted';});
 $('pcWipe').onclick=()=>{if(!confirm('この端末の会話の履歴を消しますか？ / Delete the history on this device?'))return;try{localStorage.removeItem(histKey());}catch(e){}items=[];$('pcLog').textContent='';$('pcNote').textContent='この端末の履歴を消しました / History deleted';};
 // Shown by itself while no model device can be reached, and gone when one is back.
-async function maint(){try{const r=await fetch('/open_gtr.Gtr/Devices',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});const d=await r.json();$('pcMaint').hidden=d.items.some(x=>x.up);}catch(e){}}
+async function maint(){try{const r=await fetch('/open_gtr.Gtr/Devices',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});const d=await r.json();const pc=d.items.some(x=>x.up&&x.name==='PC'),any=d.items.some(x=>x.up);$('pcMaint').textContent=pc?'WEB開発も通常利用もOKなLLMが稼働中です。\nOnline: an LLM for web development and general use.':any?'通常利用LLM限定で稼働中です(WEB開発は、パソコンの起動中にご利用ください)。\nOnline: general-use LLM only. Web development is available while the PC is running.':'ただいま AI(LLM)の入れ替え・メンテナンス中です。しばらくしてからお試しください。\nThe AI (LLM) is being replaced or maintained. Please try again later.';$('pcMaint').hidden=false;}catch(e){}}
 maint();setInterval(maint,30000);
 load();setInterval(()=>{if(!$('pcRoom').hidden&&!$('pcSend').disabled)load();},60000);})();
 </script>
