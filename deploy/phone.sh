@@ -1,5 +1,8 @@
 # Termux phone node: serve Qwen3.5 4B, or Qwen2.5 1.5B/0.5B if that is too slow (all Apache-2.0) and keep the VPS tunnel up.
 # Install once: sh phone.sh install   (host, port, key and known_hosts come from the earlier setup)
+# An Android shell opened without Termux's PATH cannot find ssh or llama-server.
+export PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+case ":$PATH:" in *":$PREFIX/bin:"*) ;; *) export PATH="$PREFIX/bin:$PATH";; esac
 g=$HOME/gtr
 if [ "${1:-}" = install ]; then
   pkill -f "gtr/run.sh"; pkill -f "127.0.0.1:4602"; pkill -f "llama-server.*8082"
