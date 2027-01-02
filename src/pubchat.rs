@@ -17,7 +17,7 @@ const LIFE: Duration = Duration::from_secs(30 * 60);
 const HOUR: Duration = Duration::from_secs(3600);
 const MAILS_PER_HOUR: usize = 30;
 const MAILS_PER_ADDRESS_HOUR: usize = 5;
-const MAX_TEXT: usize = 1000;
+const MAX_TEXT: usize = 4000;
 const MAX_MESSAGES: usize = 20;
 const MAX_WAITING: usize = 3;
 
@@ -197,7 +197,7 @@ pub async fn call(Path(method): Path<String>, headers: &HeaderMap, Data(chat): D
                     let text = field("text");
                     let text = text.trim();
                     if text.is_empty() || text.chars().count() > MAX_TEXT {
-                        return error(StatusCode::BAD_REQUEST, "1〜1000文字で入力してください。/ Use 1 to 1000 characters.");
+                        return error(StatusCode::BAD_REQUEST, "1〜4000文字で入力してください。/ Use 1 to 4000 characters.");
                     }
                     let messages = match chat.ask(&token, text) {
                         Ok(messages) => messages,

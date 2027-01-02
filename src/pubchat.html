@@ -12,21 +12,29 @@ Log in with the 6 digit code sent to your email. Only you can see your conversat
 <div id="pcRoom" hidden>
 <style>#pcLog{border:2px solid #6ac;border-radius:.5rem;padding:.6rem;min-height:5rem;white-space:pre-wrap;overflow-wrap:anywhere}#pcLog:empty::before{content:"返事はここに表示されます / Replies appear here";opacity:.6}</style>
 <div id="pcLog" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>
-<p><textarea id="pcText" maxlength="1000" rows="2" aria-label="質問 / Question" style="width:100%;font-size:1rem"></textarea><br>
-<button id="pcSend" type="button">送る / Send</button> <button id="pcOut" type="button">ログアウトして削除 / Log out and delete</button></p>
+<p><textarea id="pcText" maxlength="4000" placeholder="メッセージ / Message" rows="2" aria-label="質問 / Question" style="width:100%;font-size:1rem"></textarea><br>
+<button id="pcAdd" type="button" aria-label="ファイルを添付 / Attach files">＋ 添付</button> <button id="pcSend" type="button">送る / Send</button> <button id="pcDl" type="button">DL 保存</button> <button id="pcOut" type="button">ログアウトして削除 / Log out</button></p>
+<input id="pcFile" type="file" multiple hidden>
+<p id="pcNote" role="status"></p>
 </div>
 <p id="pcState" role="status"></p>
 <script>
 (function(){const $=id=>document.getElementById(id);
 async function call(method,body){const r=await fetch('/open_gtr.Chat/'+method,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});
 const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.message||'error');e.status=r.status;throw e;}return d;}
-let poll;function fit(){document.body.style.paddingBottom=$('pcRoom').hidden?'':$('pcRoom').offsetHeight+'px';}new ResizeObserver(fit).observe($('pcRoom'));function show(inside){$('pcLogin').hidden=inside;$('pcRoom').hidden=!inside;if(!inside)$('pcLog').textContent='';fit();}
-async function load(){try{const d=await call('History');show(true);$('pcSend').disabled=d.waiting;$('pcState').textContent=d.waiting?'回答を作成中… / Thinking…':'';clearTimeout(poll);if(d.waiting)poll=setTimeout(load,3000);$('pcLog').textContent='';
+let poll,items=[],files=[];function fit(){document.body.style.paddingBottom=$('pcRoom').hidden?'':$('pcRoom').offsetHeight+'px';}new ResizeObserver(fit).observe($('pcRoom'));function show(inside){$('pcLogin').hidden=inside;$('pcRoom').hidden=!inside;if(!inside){$('pcLog').textContent='';items=[];files=[];$('pcNote').textContent='';}fit();}
+async function load(){try{const d=await call('History');show(true);items=d.items;$('pcNote').textContent=d.waiting?'回答を作成中… / Thinking…':'';$('pcSend').disabled=d.waiting;$('pcState').textContent=d.waiting?'回答を作成中… / Thinking…':'';clearTimeout(poll);if(d.waiting)poll=setTimeout(load,3000);$('pcLog').textContent='';
 for(const m of d.items){const p=document.createElement('p');p.textContent=(m.role==='user'?'あなた / You: ':'AI: ')+m.content;$('pcLog').appendChild(p);}$('pcLog').scrollTop=$('pcLog').scrollHeight;}catch(e){if(e.status===401)show(false);}}
 async function run(button,wait,job){button.disabled=true;$('pcState').textContent=wait;try{await job();}catch(e){$('pcState').textContent=e.message;}button.disabled=false;}
 $('pcAsk').onclick=()=>run($('pcAsk'),'送信中… / Sending…',async()=>{await call('RequestCode',{email:$('pcMail').value});$('pcState').textContent='メールを確認してください。/ Check your email.';});
 $('pcIn').onclick=()=>run($('pcIn'),'…',async()=>{await call('Verify',{email:$('pcMail').value,code:$('pcCode').value});$('pcCode').value='';$('pcState').textContent='';await load();});
-$('pcSend').onclick=async()=>{$('pcSend').disabled=true;try{await call('Send',{text:$('pcText').value});$('pcText').value='';await load();}catch(e){$('pcState').textContent=e.message;$('pcSend').disabled=false;}};
+$('pcSend').onclick=async()=>{const text=[$('pcText').value.trim(),...files.map(f=>'--- '+f.name+' ---\n'+f.text)].filter(Boolean).join('\n\n');
+if(!text)return;if([...text].length>4000){$('pcNote').textContent='合計4000文字までです / 4000 characters in all';return;}
+$('pcSend').disabled=true;try{await call('Send',{text});$('pcText').value='';files=[];await load();}catch(e){$('pcNote').textContent=e.message;$('pcSend').disabled=false;}};
+$('pcAdd').onclick=()=>$('pcFile').click();
+$('pcFile').onchange=async()=>{files=[];const bad=[];for(const f of $('pcFile').files){const t=f.size<=16000?await f.text():'';if(!t||t.includes('\0')||[...t].length>4000)bad.push(f.name);else files.push({name:f.name,text:t});}
+$('pcFile').value='';$('pcNote').textContent=(files.length?'添付 / Attached: '+files.map(f=>f.name).join(', '):'')+(bad.length?' 添付できません(文章ファイル4000文字まで) / Text files only: '+bad.join(', '):'');};
+$('pcDl').onclick=()=>{if(!items.length){$('pcNote').textContent='会話がまだありません / Nothing to save yet';return;}gtrSave(new Blob([items.map(m=>'## '+m.role+'\n'+m.content+'\n').join('\n')],{type:'text/markdown'}),'open-gtr-chat.md');};
 $('pcOut').onclick=()=>run($('pcOut'),'…',async()=>{await call('Logout');clearTimeout(poll);show(false);$('pcState').textContent='削除しました / Deleted';});
 load();setInterval(()=>{if(!$('pcRoom').hidden&&!$('pcSend').disabled)load();},60000);})();
 </script>
