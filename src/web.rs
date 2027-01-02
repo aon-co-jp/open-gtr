@@ -483,10 +483,29 @@ async fn assist(UrlPath(method): UrlPath<String>, headers: &HeaderMap, site: Dat
         let report = tokio::task::spawn_blocking(crate::tools::diagnose).await.unwrap_or_default();
         return reply(StatusCode::OK, json!({ "message": report }));
     }
+    if method == "OpenCdImport" {
+        return match open_cd_import() {
+            Ok(message) => reply(StatusCode::OK, json!({ "message": message })),
+            Err(e) => fail(StatusCode::SERVICE_UNAVAILABLE, "unavailable", e),
+        };
+    }
     if !matches!(method.as_str(), "Chat" | "Translate" | "Search" | "Research" | "MaidInfo") {
         return fail(StatusCode::NOT_FOUND, "not_found", "no such method".into());
     }
     answer(method, request).await
+}
+
+/// Starts Windows Media Player on this PC so the user can import an ordinary audio CD with
+/// Windows' own function. Nothing here reads the disc or removes any protection.
+fn open_cd_import() -> Result<&'static str, String> {
+    if !cfg!(windows) {
+        return Err("CD の取り込みは Windows 版だけです。/ CD import is available on Windows only.".into());
+    }
+    let root = std::env::var("ProgramFiles").unwrap_or_else(|_| "C:\\Program Files".into());
+    std::process::Command::new(Path::new(&root).join("Windows Media Player").join("wmplayer.exe"))
+        .spawn()
+        .map_err(|e| format!("Windows Media Player を起動できません / could not start Windows Media Player: {e}"))?;
+    Ok("PC で Windows Media Player を開きました。/ Windows Media Player was opened on the PC.")
 }
 
 async fn answer(method: String, request: Value) -> Response {
