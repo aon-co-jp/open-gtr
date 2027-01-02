@@ -1,5 +1,5 @@
 <section id="pcApp">
-<p><button id="pcPop" type="button">🗗 別窓でチャットを開く / Open the chat in its own window</button> <small id="pcPopNote" role="status"></small></p>
+<p class="pcOpen"><button id="pcPop" type="button" style="font-size:1.1rem">AI チャットを別タブで開く / Open the AI chat in a new tab</button> <small id="pcPopNote" role="status"></small></p>
 <h2>open-gtr の AI とチャット / Chat with the open-gtr AI</h2>
 <p><strong>アカウントを作らず、パスワードを覚えなくて良いワンタイムパスワードログイン方式を導入いたしました。<br>
 We have introduced one-time password login: no account to create, no password to remember.</strong></p>
@@ -41,6 +41,8 @@ Importing ISO images, CDs, DVDs and Blu-ray discs is not supported.</p>
 <div id="pcRoom" hidden>
 <style>#pcLog{border:2px solid #6ac;border-radius:.5rem;padding:.6rem;min-height:5rem;white-space:pre-wrap;overflow-wrap:anywhere}#pcLog:empty::before{content:"返事はここに表示されます / Replies appear here";opacity:.6}</style>
 <div id="pcLog" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>
+<div id="pcAi" hidden><p><label>AI <select id="pcModel" style="font-size:1rem"><option value="">自分の端末 / My devices</option></select></label> <label>深さ / Effort <select id="pcEffort" style="font-size:1rem"><option value="low">LOW</option><option value="medium">MID</option><option value="high">HI</option></select></label></p>
+<p><small>LOW: 返事が早く、利用上限まで長く使えます(考えは控えめ)。MID: 中間。HI: じっくり考えるので遅く、上限に早く達します。/ LOW: fast replies and your limit lasts longer (lighter reasoning). MID: in between. HI: deeper, slower, reaches the limit sooner.</small></p></div>
 <p><select id="pcKind" aria-label="することを選ぶ / What to do" style="font-size:1rem"><option value="">会話 / Chat</option><option value="image">画像を作る / New picture</option><option value="image-edit">画像を直す / Change picture</option><option value="video">映像を作る / New animation</option><option value="video-edit">映像を直す / Change animation</option></select> <label>数 / How many <select id="pcCount" style="font-size:1rem"><option>1</option><option>2</option><option>3</option><option>4</option></select></label> <button id="pcZip" type="button">絵と映像を全部 DL / Download all (ZIP)</button> <button id="pcIso" type="button">ISO で DL(データディスク)</button></p>
 <p><textarea id="pcText" maxlength="4000" placeholder="メッセージ / Message" rows="2" aria-label="質問 / Question" style="width:100%;font-size:1rem"></textarea><br>
 <button id="pcAdd" type="button" aria-label="ファイルを添付 / Attach files">＋ ファイル</button> <button id="pcAddDir" type="button" aria-label="フォルダーを添付 / Attach folders">＋ フォルダー</button> <button id="pcSend" type="button">送る / Send</button> <button id="pcDl" type="button">DL 保存</button> <button id="pcOut" type="button">ログアウトして削除 / Log out</button></p>
@@ -114,8 +116,9 @@ return new Blob(parts,{type:'application/x-iso9660-image'});};
 (function(){const $=id=>document.getElementById(id);
 async function call(method,body){const r=await fetch('/open_gtr.Chat/'+method,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});
 const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.message||'error');e.status=r.status;throw e;}return d;}
+const AI_NAMES={'gemini-lite':'Gemini Flash-Lite',gemini:'Gemini Flash',sonnet:'Sonnet'};function choose(list){const s=$('pcModel');if(s.length>1||!list.length)return;for(const v of list)s.add(new Option(AI_NAMES[v]||v,v),s.length-1);s.value=list[0];}
 let poll,items=[],files=[],movies=[];function fit(){document.body.style.paddingBottom=$('pcRoom').hidden?'':$('pcRoom').offsetHeight+'px';}new ResizeObserver(fit).observe($('pcRoom'));function show(inside){$('pcLogin').hidden=inside;$('pcRoom').hidden=!inside;if(!inside){$('pcLog').textContent='';items=[];files=[];movies=[];$('pcNote').textContent='';}fit();}
-async function load(){try{const d=await call('History');show(true);items=d.items;$('pcNote').textContent=d.waiting?'回答を作成中… / Thinking…':'';$('pcSend').disabled=d.waiting;$('pcState').textContent=d.waiting?'回答を作成中… / Thinking…':'';clearTimeout(poll);if(d.waiting)poll=setTimeout(load,3000);$('pcLog').textContent='';
+async function load(){try{const d=await call('History');show(true);items=d.items;$('pcAi').hidden=!d.owner;choose(d.ai||[]);$('pcNote').textContent=d.waiting?'回答を作成中… / Thinking…':'';$('pcSend').disabled=d.waiting;$('pcState').textContent=d.waiting?'回答を作成中… / Thinking…':'';clearTimeout(poll);if(d.waiting)poll=setTimeout(load,3000);$('pcLog').textContent='';
 for(const m of d.items){const p=document.createElement('p');p.textContent=(m.role==='user'?'あなた / You: ':'AI: ')+m.content;if(m.role!=='user')draw(p,m.content);$('pcLog').appendChild(p);}$('pcLog').scrollTop=$('pcLog').scrollHeight;}catch(e){if(e.status===401)show(false);}}
 // A browser paints only the first moment of an SVG used as a picture, so every frame gets a copy
 // of the drawing whose animations are shifted to that moment.
@@ -148,9 +151,9 @@ if(!text)return;if([...text].length>4000){$('pcNote').textContent='合計4000文
 $('pcSend').disabled=true;try{// Attachments are not needed to draw. In chat mode a plain request for a picture or a video also draws.
 let kind=$('pcKind').value;const ask=$('pcText').value;
 if(!kind&&/(画像|絵|イラスト|ロゴ|映像|動画|アニメ)[^。\n]{0,15}(作|描|生成)|(draw|make|create|generate) [^.\n]{0,30}(picture|image|logo|video|animation)/i.test(ask))kind=/映像|動画|アニメ|video|animation/i.test(ask)?'video':'image';
-const count=kind==='image'||kind==='video'?+$('pcCount').value:1;await call('Send',{text,kind});$('pcText').value='';files=[];await load();
+const count=kind==='image'||kind==='video'?+$('pcCount').value:1;const ai={model:$('pcModel').value,effort:$('pcEffort').value};await call('Send',{text,kind,...ai});$('pcText').value='';files=[];await load();
 // One request draws one picture, so several are asked for one after another.
-for(let n=2;n<=count;n++){let tries=0;while((await call('History')).waiting){if(++tries>200)return;await new Promise(ok=>setTimeout(ok,3000));}await call('Send',{text:text+'\n(別の案 / another version '+n+')',kind});await load();}}catch(e){$('pcNote').textContent=e.message;$('pcSend').disabled=false;}};
+for(let n=2;n<=count;n++){let tries=0;while((await call('History')).waiting){if(++tries>200)return;await new Promise(ok=>setTimeout(ok,3000));}await call('Send',{text:text+'\n(別の案 / another version '+n+')',kind,...ai});await load();}}catch(e){$('pcNote').textContent=e.message;$('pcSend').disabled=false;}};
 $('pcAdd').onclick=()=>$('pcFile').click();
 $('pcAddDir').onclick=()=>$('pcDir').click();
 // Never read secrets, dependencies or build output out of a chosen folder.
@@ -177,13 +180,16 @@ $('pcOut').onclick=()=>run($('pcOut'),'…',async()=>{await call('Logout');clear
 load();setInterval(()=>{if(!$('pcRoom').hidden&&!$('pcSend').disabled)load();},60000);})();
 </script>
 </section>
-<style>body.panel{max-width:none;padding-top:.5rem}body.panel>:not(#pcApp):not(dialog){display:none!important}body.panel #pcPop{display:none}body.panel #pcLog{max-height:45vh!important}</style>
+<style>body.panel{max-width:none;padding-top:.5rem}body.panel>:not(#pcApp):not(dialog){display:none!important}body.panel .pcOpen{display:none}body.panel #pcLog{max-height:45vh!important}body.site #pcApp>:not(.pcOpen){display:none!important}</style>
 <script>
-/* The chat in a window of its own (?panel=1). A browser may block a window nobody clicked for; then the button opens it. */
+/* The web site and the chat are kept apart: the site only opens the chat (?panel=1) in its own tab.
+   A browser may block a tab nobody clicked for; then the button opens it. */
 (()=>{if(new URLSearchParams(location.search).has('panel')){document.body.classList.add('panel');document.title='open-gtr チャット / Chat';return;}
-const open=()=>{const w=window.open('','gtrchat','popup,width=480,height=760');if(!w)return false;
+// The Android app has no tabs, so the chat stays on the page there.
+if(window.GtrAndroid){document.getElementById('pcPop').parentElement.hidden=true;return;}
+document.body.classList.add('site');
+const open=()=>{const w=window.open('','gtrchat');if(!w)return false;
 try{if(w.location.href==='about:blank')w.location.href=location.pathname+'?panel=1';}catch(e){}w.focus();return true;};
 document.getElementById('pcPop').onclick=open;
-// Phones and the Android app have no separate windows.
-if(!window.GtrAndroid&&matchMedia('(min-width:700px) and (pointer:fine)').matches&&!open())document.getElementById('pcPopNote').textContent='ポップアップを許可すると自動で開きます。/ Allow pop-ups to open it automatically.';})();
+if(!open())document.getElementById('pcPopNote').textContent='自動で開くには、このサイトのポップアップを許可してください。/ Allow pop-ups for this site to open it automatically.';})();
 </script>

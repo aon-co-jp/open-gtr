@@ -13,6 +13,10 @@
 </details>
 <label>モデル / Model(ローカル以外(クラウド)は有料。入力は選んだ会社へ送られます(DeepSeek は中国の会社) / Cloud models are paid and get your input)
 <select id="model_ai"><option value="">ローカル / Local: Ollama</option><option value="mistralrs">ローカル / Local: mistral.rs (Rust)</option></select></label>
+<label>考える深さ / Effort(Sonnet・Opus・Fable のみ / Claude models only)
+<select id="effort"><option value="low">LOW</option><option value="medium" selected>MID</option><option value="high">HI</option></select></label>
+<p>LOW: 返事が速く、使う量が少ないので上限まで長く使えますが、考えは浅めです。HI: 深く考えるので遅く、使う量が多くて上限に早く達します。MID: その中間です。<br>
+LOW: fast answers that use less, so your limit lasts longer, but with less thought. HI: deeper thought, slower, and reaches the limit sooner. MID: in between.</p>
 <!--ENGINES-->
 <h2>チャット / Chat</h2>
 <pre id="log"></pre>
@@ -97,14 +101,14 @@ $('chat').onclick = async () => {
   if (!message) return;
   const wait = document.createElement('div');
   $('log').append(wait);
-  const j = await ask('Chat', {message, history: history_, model: $('model_ai').value}, wait);
+  const j = await ask('Chat', {message, history: history_, model: $('model_ai').value, effort: $('effort').value}, wait);
   if (!j) return;
   wait.textContent = '> ' + message + '\n' + j.reply + '\n' + (j.cost ? j.cost + '\n' : '');
   history_.push({role: 'user', content: message}, {role: 'assistant', content: j.reply});
   $('msg').value = '';
 };
 $('tr').onclick = async () => {
-  const j = await ask('Translate', {text: $('src').value, target_lang: $('lang').value, model: $('model_ai').value}, $('trout'));
+  const j = await ask('Translate', {text: $('src').value, target_lang: $('lang').value, model: $('model_ai').value, effort: $('effort').value}, $('trout'));
   if (j) $('trout').textContent = j.translation + '\n\n' + j.disclosure + (j.cost ? '\n' + j.cost : '');
 };
 $('search').onclick = async () => {

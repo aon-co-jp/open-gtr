@@ -157,6 +157,70 @@ pub fn available() -> Vec<Value> {
 fn daily_limit() -> f64 {
     std::env::var("GTR_CLOUD_DAILY_USD").ok().and_then(|v| v.parse().ok()).unwrap_or(2.0)
 }
+/// `GTR_CLOUD_MONTHLY_USD` (default 10 dollars), all providers together.
+fn monthly_limit() -> f64 {
+    std::env::var("GTR_CLOUD_MONTHLY_USD").ok().and_then(|v| v.parse().ok()).unwrap_or(10.0)
+}
+
+/// Year and month (2027-01 is 202701) of a day number counted from 1970-01-01, UTC.
+fn month_of(day: u64) -> u64 {
+    let z = day + 719_468;
+    let (era, doe) = (z / 146_097, z % 146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + u64::from(month <= 2)) * 100 + month
+}
+
+static MONTH: Mutex<(u64, f64)> = Mutex::new((0, 0.0));
+
+/// Spent this month. With `GTR_CLOUD_SPENT_FILE` the total survives restarts; a file that
+/// cannot be read or written stops paid calls.
+fn add_month(cost: f64) -> Result<f64, String> {
+    let file = std::env::var("GTR_CLOUD_SPENT_FILE").ok().filter(|f| !f.is_empty());
+    let mut spent = MONTH.lock().map_err(|_| "lock")?;
+    if let Some(file) = &file {
+        match std::fs::read_to_string(file) {
+            Ok(text) => {
+                *spent = text
+                    .trim()
+                    .split_once(' ')
+                    .and_then(|(m, usd)| Some((m.parse().ok()?, usd.parse().ok()?)))
+                    .ok_or("the spending record is broken")?;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return Err("cannot read the spending record".into()),
+        }
+    }
+    let month = month_of(today());
+    if spent.0 != month {
+        *spent = (month, 0.0);
+    }
+    spent.1 += cost;
+    if let Some(file) = &file {
+        std::fs::write(file, format!("{} {}\n", spent.0, spent.1)).map_err(|_| "cannot write the spending record")?;
+    }
+    Ok(spent.1)
+}
+
+/// What the owner may pick in the public chat, in the order shown: (value, row in MODELS).
+/// Gemini comes before Sonnet, so the cheaper one is the default when both keys are set.
+const CHOICES: [(&str, usize); 3] = [("gemini-lite", 1), ("gemini", 3), ("sonnet", 4)];
+
+/// The values of CHOICES whose API key is set on this server.
+pub fn choices() -> Vec<&'static str> {
+    CHOICES.iter().filter(|c| Provider::of(MODELS[c.1].0).key().is_some()).map(|c| c.0).collect()
+}
+
+/// The model id in use now for one of CHOICES.
+pub fn chosen(choice: &str) -> Option<String> {
+    let row = CHOICES.iter().find(|c| c.0 == choice)?.1;
+    Provider::of(MODELS[row].0).key()?;
+    refresh();
+    current().into_iter().nth(row).map(|m| m.0)
+}
+
 fn today() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() / 86_400)
 }
@@ -185,7 +249,25 @@ fn price(model: &str, usage: &Value) -> f64 {
 }
 
 /// Returns the text and a note with the cost.
-pub fn ask(model: &str, messages: Vec<Value>) -> Result<(String, String), String> {
+/// The body of one request. `effort` (low, medium or high) is sent to Claude and Gemini.
+fn body(model: &str, messages: Vec<Value>, effort: &str) -> Value {
+    let (system, messages): (Vec<Value>, Vec<Value>) = messages.into_iter().partition(|m| Provider::of(model) == Provider::Anthropic && m["role"] == "system");
+    let mut body = json!({"model": model, "max_tokens": MAX_TOKENS, "messages": messages});
+    let system: Vec<&str> = system.iter().filter_map(|m| m["content"].as_str()).collect();
+    if !system.is_empty() {
+        body["system"] = json!(system.join("\n"));
+    }
+    if ["low", "medium", "high"].contains(&effort) {
+        match Provider::of(model) {
+            Provider::Anthropic => body["output_config"] = json!({"effort": effort}),
+            Provider::Gemini => body["reasoning_effort"] = json!(effort),
+            Provider::DeepSeek => {}
+        }
+    }
+    body
+}
+
+pub fn ask(model: &str, messages: Vec<Value>, effort: &str) -> Result<(String, String), String> {
     if !is_cloud(model) {
         return Err("unknown model".into());
     }
@@ -194,9 +276,12 @@ pub fn ask(model: &str, messages: Vec<Value>) -> Result<(String, String), String
     if add(0.0)? >= daily_limit() {
         return Err("1日の上限に達しました。 / Daily spending limit reached.".into());
     }
+    if add_month(0.0)? >= monthly_limit() {
+        return Err("今月の上限に達しました。 / Monthly spending limit reached.".into());
+    }
     let request = provider.sign(ureq::post(provider.url()).timeout(Duration::from_secs(600)), &key);
     let answer: Value = request
-        .send_json(json!({"model": model, "max_tokens": MAX_TOKENS, "messages": messages}))
+        .send_json(body(model, messages, effort))
         .map_err(|e| match e {
             ureq::Error::Status(code, _) => format!("{provider:?} API answered {code}"),
             _ => format!("cannot reach the {provider:?} API"),
@@ -205,6 +290,7 @@ pub fn ask(model: &str, messages: Vec<Value>) -> Result<(String, String), String
         .map_err(|e| e.to_string())?;
     let cost = price(model, &answer["usage"]);
     let total = add(cost)?;
+    let month = add_month(cost)?;
     let text = match provider {
         Provider::Anthropic => text_of(&answer),
         _ => answer["choices"][0]["message"]["content"].as_str().unwrap_or("").to_string(),
@@ -212,7 +298,7 @@ pub fn ask(model: &str, messages: Vec<Value>) -> Result<(String, String), String
     if text.is_empty() {
         return Err("no text in the answer".into());
     }
-    Ok((text, format!("約 ${cost:.4}(今日の合計 ${total:.2})")))
+    Ok((text, format!("約 ${cost:.4}(今日の合計 ${total:.2}、今月 ${month:.2})")))
 }
 
 /// Text blocks only; thinking blocks are skipped.
@@ -226,6 +312,16 @@ fn text_of(answer: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn months_and_system_text() {
+        assert_eq!(month_of(0), 197_001);
+        assert_eq!(month_of(20_818), 202_612);
+        assert_eq!(month_of(20_819), 202_701);
+        let b = body("claude-sonnet-5-6", vec![json!({"role": "system", "content": "s"}), json!({"role": "user", "content": "q"})], "low");
+        assert_eq!(b["system"], "s");
+        assert_eq!(b["messages"].as_array().map(Vec::len), Some(1));
+    }
 
     #[test]
     fn prices_and_text_blocks() {
@@ -243,6 +339,13 @@ mod tests {
         assert_eq!(newer(&ids, 3, "gemini-", "-flash").as_deref(), Some("gemini-4.1-flash"));
         assert_eq!(newer(&ids, 4, "claude-sonnet-", "").as_deref(), Some("claude-sonnet-5-10"));
         assert_eq!(newer(&ids, 5, "claude-opus-", ""), None);
-        assert!(ask("claude-unknown", vec![]).is_err());
+        assert!(ask("claude-unknown", vec![], "").is_err());
+        assert_eq!(body("claude-opus-5-6", vec![], "low")["output_config"]["effort"], "low");
+        assert!(body("claude-opus-5-6", vec![], "max").get("output_config").is_none());
+        assert!(body("deepseek-flash", vec![], "high").get("output_config").is_none());
+        assert!(body("deepseek-flash", vec![], "high").get("reasoning_effort").is_none());
+        assert_eq!(body("gemini-3.8-flash", vec![], "low")["reasoning_effort"], "low");
+        assert_eq!(CHOICES.map(|c| MODELS[c.1].0), ["gemini-3.1-flash-lite", "gemini-3.8-flash", "claude-sonnet-5-6"]);
+        assert_eq!(chosen("unknown"), None);
     }
 }

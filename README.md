@@ -136,3 +136,7 @@ Pick VRAM and system RAM in the page (`gtr web` can detect them). Rough estimate
 | `gtr page` | `GTR_OWNER_EMAILS`(本人のアドレス) | `you@example.com` |
 
 自分専用の端末は、本人のアドレスで公開チャットにログインしたときだけ使われます。ルーターは 127.0.0.1 のみで待ち受けるため、外部には公開しないでください。モデルのライセンスは利用者が確認してください。
+
+### 本人だけが Gemini・Sonnet を使う(任意)
+
+`gtr page` に `GTR_OWNER_EMAILS` と `GEMINI_API_KEY`(と必要なら `ANTHROPIC_API_KEY`)を設定すると、本人のログインにだけ AI と LOW・MID・HI の選択が出ます。キーがあれば Gemini を Sonnet より先に(既定で)使います。Gemini の無料枠に入力した内容は Google の製品改善に使われるため、秘密の情報は入れないでください。上限は `GTR_CLOUD_MONTHLY_USD`(既定 10 ドル/月)と `GTR_CLOUD_DAILY_USD`(既定 2 ドル/日)です。再起動後も月の合計を残すには `GTR_CLOUD_SPENT_FILE` に書き込めるファイルを指定します。表示額は目安なので、API の管理画面でも上限を設定してください。

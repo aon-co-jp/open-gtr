@@ -95,7 +95,7 @@ pub fn complete(prompt: &str, max_tokens: u64) -> Result<String, String> {
 /// Sends to the local model, or to a cloud model when the web page chose one.
 fn talk(request: &Value, messages: Vec<Value>, max_tokens: u64) -> Result<(String, String, Option<String>), String> {
     match request["model"].as_str().filter(|m| crate::cloud::is_cloud(m)) {
-        Some(model) => crate::cloud::ask(model, messages).map(|(text, cost)| (text, model.to_string(), Some(cost))),
+        Some(model) => crate::cloud::ask(model, messages, request["effort"].as_str().unwrap_or("")).map(|(text, cost)| (text, model.to_string(), Some(cost))),
         None if request["model"] == "mistralrs" => {
             let url = setting("GTR_MISTRALRS_URL", "http://127.0.0.1:1234/v1");
             let v: Value = ureq::post(&format!("{url}/chat/completions"))

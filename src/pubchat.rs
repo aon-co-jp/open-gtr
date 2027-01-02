@@ -184,6 +184,20 @@ fn model_answer((messages, max_tokens): (Vec<Value>, u32), owner: bool) -> Optio
     reply["choices"][0]["message"]["content"].as_str().map(str::to_string)
 }
 
+/// The owner may choose Gemini or Sonnet; everyone else always gets the devices.
+fn answer_with(messages: (Vec<Value>, u32), owner: bool, model: &str, effort: &str) -> Option<String> {
+    if !owner || model.is_empty() {
+        return model_answer(messages, owner);
+    }
+    let Some(id) = crate::cloud::chosen(model) else {
+        return Some("ANTHROPIC_API_KEY が未設定です。/ The API key is not set.".to_string());
+    };
+    Some(match crate::cloud::ask(&id, messages.0, effort) {
+        Ok((text, cost)) => format!("{text}\n\n({cost})"),
+        Err(e) => e,
+    })
+}
+
 fn out(status: StatusCode, body: Value) -> Response {
     Json(body).with_status(status).into_response()
 }
@@ -240,7 +254,10 @@ pub async fn call(Path(method): Path<String>, headers: &HeaderMap, Data(chat): D
                 return error(StatusCode::UNAUTHORIZED, "ログインしてください。/ Please log in.");
             };
             match method.as_str() {
-                "History" => out(StatusCode::OK, json!({ "items": chat.history(&token), "waiting": chat.waiting(&token) })),
+                "History" => {
+                    let owner = chat.owners.lock().is_ok_and(|o| o.contains(&token));
+                    out(StatusCode::OK, json!({ "items": chat.history(&token), "waiting": chat.waiting(&token), "owner": owner, "ai": if owner { crate::cloud::choices() } else { Vec::new() } }))
+                }
                 "Logout" => {
                     chat.forget(&token);
                     out(StatusCode::OK, json!({}))
@@ -257,9 +274,10 @@ pub async fn call(Path(method): Path<String>, headers: &HeaderMap, Data(chat): D
                     };
                     // Answered in the background: a proxy would cut a long request. The page polls History.
                     let (worker, room) = (chat.clone(), token.clone());
+                    let (model, effort) = (field("model"), field("effort"));
                     let owner = chat.owners.lock().is_ok_and(|o| o.contains(&token));
                     tokio::task::spawn_blocking(move || {
-                        let answer = model_answer(messages, owner);
+                        let answer = answer_with(messages, owner, &model, &effort);
                         worker.answered(&room, Some(answer.as_deref().unwrap_or("AI に接続できません。/ The AI is not available.")));
                     });
                     out(StatusCode::OK, json!({}))
