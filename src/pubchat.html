@@ -3,6 +3,7 @@
 <h2>open-gtr の AI とチャット / Chat with the open-gtr AI</h2>
 <p><strong>アカウントを作らず、パスワードを覚えなくて良いワンタイムパスワードログイン方式を導入いたしました。<br>
 We have introduced one-time password login: no account to create, no password to remember.</strong></p>
+<p class="pcMaint" role="status" style="padding:.6rem;border:2px solid #c60;background:#fff3cd;color:#000;font-weight:bold">⚠ AI モデル(LLM)入れ替えのメンテナンス中です。回答が遅い、または返らないことがあります。<br>Maintenance: we are switching AI models (LLM). Replies may be slow or unavailable.</p>
 <p><small>メールに届く6桁の番号でログインします。会話は自分にだけ表示され、1回のログインは2時間までで、会話の履歴はこの端末のブラウザーに保存し、サーバーのディスクには保存しません(運営者本人は時間無制限)。質問は、時間内(毎日 5:00〜20:30、日本時間)は作者の PC の AI、それ以外は予備のスマホの AI が VPS 経由で処理します。個人情報や秘密は書かないでください。<br>
 Log in with the 6 digit code sent to your email. Only you can see your conversation; a login lasts up to 2 hours and messages are deleted after 2 hours, never written to disk (no time limit for the site owner). History is kept in this browser; the server never writes it to disk. Questions go through our server to the AI on the author's PC (05:00-20:30 JST) or a standby phone. Do not write personal or secret information.</small></p>
 <p><strong>MP4・MKV・MP3・WAV の添付は、WEB チャットではできません(AI が作った動きは MP4・MKV で保存できます)。変換はダウンロード版の「ファイル変換」を使います。</strong><br>
@@ -191,7 +192,7 @@ $('pcWipe').onclick=()=>{if(!confirm('この端末の会話の履歴を消しま
 load();setInterval(()=>{if(!$('pcRoom').hidden&&!$('pcSend').disabled)load();},60000);})();
 </script>
 </section>
-<style>body.panel{max-width:none;padding-top:.5rem}body.panel>:not(#pcApp):not(dialog){display:none!important}body.panel .pcOpen{display:none}body.panel #pcLog{max-height:45vh!important}body.site #pcApp>:not(.pcOpen){display:none!important}</style>
+<style>body.panel{max-width:none;padding-top:.5rem}body.panel>:not(#pcApp):not(dialog){display:none!important}body.panel .pcOpen{display:none}body.panel #pcLog{max-height:45vh!important}body.site #pcApp>:not(.pcOpen){display:none!important}body.site #pcApp>.pcMaint{display:block!important}</style>
 <script>
 /* The web site and the chat are kept apart: the site only opens the chat (?panel=1) in its own tab.
    A browser may block a tab nobody clicked for; then the button opens it. */
