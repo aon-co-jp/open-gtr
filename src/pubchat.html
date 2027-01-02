@@ -1,3 +1,5 @@
+<section id="pcApp">
+<p><button id="pcPop" type="button">🗗 別窓でチャットを開く / Open the chat in its own window</button> <small id="pcPopNote" role="status"></small></p>
 <h2>open-gtr の AI とチャット / Chat with the open-gtr AI</h2>
 <p><strong>アカウントを作らず、パスワードを覚えなくて良いワンタイムパスワードログイン方式を導入いたしました。<br>
 We have introduced one-time password login: no account to create, no password to remember.</strong></p>
@@ -173,4 +175,15 @@ const all=(id,job,name)=>{$(id).onclick=()=>run($(id),'まとめています… 
 all('pcZip',e=>gtrZip.zip(e),'open-gtr-drawings.zip');all('pcIso',e=>gtrIso(e),'open-gtr-disc.iso');
 $('pcOut').onclick=()=>run($('pcOut'),'…',async()=>{await call('Logout');clearTimeout(poll);show(false);$('pcState').textContent='削除しました / Deleted';});
 load();setInterval(()=>{if(!$('pcRoom').hidden&&!$('pcSend').disabled)load();},60000);})();
+</script>
+</section>
+<style>body.panel{max-width:none;padding-top:.5rem}body.panel>:not(#pcApp):not(dialog){display:none!important}body.panel #pcPop{display:none}body.panel #pcLog{max-height:45vh!important}</style>
+<script>
+/* The chat in a window of its own (?panel=1). A browser may block a window nobody clicked for; then the button opens it. */
+(()=>{if(new URLSearchParams(location.search).has('panel')){document.body.classList.add('panel');document.title='open-gtr チャット / Chat';return;}
+const open=()=>{const w=window.open('','gtrchat','popup,width=480,height=760');if(!w)return false;
+try{if(w.location.href==='about:blank')w.location.href=location.pathname+'?panel=1';}catch(e){}w.focus();return true;};
+document.getElementById('pcPop').onclick=open;
+// Phones and the Android app have no separate windows.
+if(!window.GtrAndroid&&matchMedia('(min-width:700px) and (pointer:fine)').matches&&!open())document.getElementById('pcPopNote').textContent='ポップアップを許可すると自動で開きます。/ Allow pop-ups to open it automatically.';})();
 </script>
