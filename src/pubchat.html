@@ -3,6 +3,26 @@
 We have introduced one-time password login: no account to create, no password to remember.</strong></p>
 <p><small>メールに届く6桁の番号でログインします。会話は自分にだけ表示され、30分で自動削除します(ディスクに保存しません)。質問は、時間内(5〜21時)は作者の PC の AI、それ以外は予備のスマホの AI が VPS 経由で処理します。個人情報や秘密は書かないでください。<br>
 Log in with the 6 digit code sent to your email. Only you can see your conversation; it is deleted after 30 minutes and never written to disk. Questions go through our server to the AI on the author's PC (05:00-21:00 JST) or a standby phone. Do not write personal or secret information.</small></p>
+<details><summary>対応している拡張子の一覧 / Supported file types</summary>
+<p><strong>このチャット / This chat</strong></p>
+<ul>
+<li>添付(文字を取り出して読む) / Attach (text is read): TXT, MD, CSV, JSON, HTML, SVG, ソースコード / source code, PDF, DOCX, XLSX, PNG, JPG, GIF, WEBP, BMP(画像は文字の読み取り / pictures: OCR)</li>
+<li>保存 / Save: 会話 MD・図 SVG, PNG, JPG / chat as MD, drawings as SVG, PNG, JPG</li>
+<li>作る・直す / Make and edit: SVG の画像とアニメーション / SVG pictures and animations</li>
+</ul>
+<p><strong>ダウンロード版の「ファイル変換」 / Convert in the downloaded app (FFmpeg, LibreOffice, Ghostscript)</strong></p>
+<ul>
+<li>画像 / Images: PNG, JPG, WEBP, BMP, GIF, TIFF</li>
+<li>音声 / Audio: MP3, WAV, FLAC, M4A, OGG, OPUS</li>
+<li>映像 / Video: MP4, MKV, WEBM, MOV, AVI</li>
+<li>文書 / Documents: PDF, DOCX, XLSX, HTML</li>
+</ul>
+<p><strong>未対応 / Not supported</strong></p>
+<ul>
+<li>ISO, CD, DVD, Blu-ray の取り込み / Importing ISO images and discs</li>
+<li>著作権保護(コピーガード)の解除は、対応しません / Removing copy protection is not supported and will not be</li>
+</ul>
+</details>
 <div id="pcLogin">
 <p><input id="pcMail" type="email" autocomplete="email" placeholder="メールアドレス / Email" aria-label="メールアドレス / Email" style="font-size:1rem;min-height:2.4rem;max-width:70%"> <button id="pcAsk" type="button">番号を送る / Send code</button></p>
 <p><input id="pcCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6桁の番号 / Code" aria-label="6桁の番号 / Code" style="font-size:1rem;min-height:2.4rem;width:10em"> <button id="pcIn" type="button">ログイン / Log in</button></p>
@@ -70,7 +90,7 @@ let svg=text.slice(a,b+6);if(!svg.includes('xmlns='))svg=svg.replace('<svg','<sv
 const img=document.createElement('img');img.alt='AI の図 / AI drawing';img.style.cssText='display:block;width:100%;max-height:24vh;object-fit:contain;background:#fff';
 img.onerror=()=>{p.textContent='AI: 図を表示できませんでした。もう一度試してください。/ The drawing could not be shown.';};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 const button=(label,job)=>{const x=document.createElement('button');x.type='button';x.textContent=label;x.onclick=job;return x;};
-p.textContent='AI:';p.append(img,button('SVG 保存',()=>gtrSave(new Blob([svg],{type:'image/svg+xml'}),'open-gtr.svg')),' ',button('PNG 保存(静止画)',()=>{const c=document.createElement('canvas');c.width=img.naturalWidth||800;c.height=img.naturalHeight||600;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(v=>v&&gtrSave(v,'open-gtr.png'));}));}
+p.textContent='AI:';p.append(img,button('SVG 保存',()=>gtrSave(new Blob([svg],{type:'image/svg+xml'}),'open-gtr.svg')),' ',button('PNG 保存(静止画)',()=>{const c=document.createElement('canvas');c.width=img.naturalWidth||800;c.height=img.naturalHeight||600;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(v=>v&&gtrSave(v,'open-gtr.png'));}),' ',button('JPG 保存(静止画)',()=>{const c=document.createElement('canvas');c.width=img.naturalWidth||800;c.height=img.naturalHeight||600;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);c.toBlob(v=>v&&gtrSave(v,'open-gtr.jpg'),'image/jpeg',0.92);}));}
 async function run(button,wait,job){button.disabled=true;$('pcState').textContent=wait;try{await job();}catch(e){$('pcState').textContent=e.message;}button.disabled=false;}
 $('pcAsk').onclick=()=>run($('pcAsk'),'送信中… / Sending…',async()=>{await call('RequestCode',{email:$('pcMail').value});$('pcState').textContent='メールを確認してください。/ Check your email.';});
 $('pcIn').onclick=()=>run($('pcIn'),'…',async()=>{await call('Verify',{email:$('pcMail').value,code:$('pcCode').value});$('pcCode').value='';$('pcState').textContent='';await load();});
