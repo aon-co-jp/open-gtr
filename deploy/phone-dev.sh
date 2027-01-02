@@ -1,40 +1,28 @@
-# Termux: make this phone a small development machine (Ubuntu, build tools, coding LLM).
-# Run: curl -fsSLO https://raw.githubusercontent.com/aon-co-jp/open-gtr/main/deploy/phone-dev.sh && sh phone-dev.sh
-# It does not run Windows. It can only cross-build Windows .exe files (test them on a PC).
-set -e
-g=$HOME/gtr
-model=qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
-url=https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/$model
-free=$(df -Pk "$HOME" | awk 'NR==2{print int($4/1048576)}')
-[ "$free" -ge 5 ] || { echo "空きが ${free}GB です。5GB 以上必要です。/ Need 5GB free."; exit 1; }
-termux-wake-lock || true
-echo "== 1/3 Termux packages =="
-pkg update -y
-pkg install -y proot-distro llama-cpp git curl
-echo "== 2/3 Ubuntu (Linux) =="
-proot-distro login ubuntu -- true 2>/dev/null || proot-distro install ubuntu
-proot-distro login ubuntu -- sh -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential git curl python3 python3-venv nodejs npm rustc cargo gcc-mingw-w64-x86-64'
-echo "== 3/3 coding LLM =="
-mkdir -p "$g"
-# Reuse a model already on the phone instead of downloading it again.
-d=$HOME/storage/downloads/gtr
-found=$(find "$g" "$d" -maxdepth 1 -iname "$model" -size +500M 2>/dev/null | head -n 1)
-[ -z "$found" ] || [ "$found" = "$g/$model" ] || cp "$found" "$g/$model"
-if [ ! -s "$g/$model" ]; then
-  printf '%s を huggingface.co (Qwen 公式, 約1.1GB, Apache-2.0) からダウンロードしますか? [y/N] ' "$model"
-  read -r yes
-  if [ "$yes" = y ]; then curl -fL -C - -o "$g/$model.part" "$url" && mv "$g/$model.part" "$g/$model"; fi
-fi
-cat > "$PREFIX/bin/ubuntu" <<'E'
-#!/bin/sh
-exec proot-distro login ubuntu "$@"
-E
-cat > "$PREFIX/bin/ai" <<E
-#!/bin/sh
-# Chat with the coding LLM on this phone only: open http://127.0.0.1:8083 in the browser.
+# Termux: Ubuntu (proot, no root) with web development tools. Run it again to retry what failed.
+free=$(df -k "$HOME" | awk 'NR==2{print int($4/1048576)}')
+[ "$free" -ge 10 ] || { echo "空きが足りません(10GB以上必要、現在 ${free}GB) / need 10GB free"; exit 1; }
 termux-wake-lock
-exec llama-server -m "$g/$model" --host 127.0.0.1 --port 8083 -t 4 -c 4096
-E
-chmod +x "$PREFIX/bin/ubuntu" "$PREFIX/bin/ai"
-echo "完了 / Done.  Linux: ubuntu    AI: ai  ->  http://127.0.0.1:8083"
-[ -s "$g/$model" ] || echo "AI のモデルは未取得です。/ The model was not downloaded."
+pkg update -y && pkg install -y proot-distro llama-cpp git || exit 1
+proot-distro login ubuntu -- true 2>/dev/null || proot-distro install ubuntu || exit 1
+inner=$(cat <<'IN'
+export DEBIAN_FRONTEND=noninteractive PATH="$HOME/.cargo/bin:$PATH"
+failed=""
+try() { echo "== $1"; shift; "$@" </dev/null || failed="$failed [$*]"; }
+try update apt-get update
+for p in build-essential git curl pkg-config libssl-dev libyaml-dev gnucobol4 gfortran \
+  php-cli php-mbstring php-xml php-curl php-sqlite3 php-zip composer ruby-full \
+  python3-venv python3-pip openjdk-21-jdk nodejs npm gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64; do
+  try "$p" apt-get install -y "$p"
+done
+[ -x "$HOME/.cargo/bin/cargo" ] || try rust sh -c 'curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal'
+try windows-target rustup target add x86_64-pc-windows-gnu
+try rails gem install rails --no-document
+try python-venv python3 -m venv "$HOME/web"
+try python-web "$HOME/web/bin/pip" install django fastapi "uvicorn[standard]"
+try node-tools npm install -g typescript bootstrap create-vite create-expo-app
+try laravel composer global require laravel/installer
+[ -d "$HOME/RPoem" ] || try RPoem git clone --depth 1 https://github.com/aon-co-jp/RPoem "$HOME/RPoem"
+echo; if [ -n "$failed" ]; then echo "失敗 / failed:$failed"; else echo "すべて完了 / all done"; fi
+IN
+)
+proot-distro login ubuntu -- bash -c "$inner" 2>&1 | tee "$HOME/phone-dev.log" | grep -E "^==|完了|failed"
