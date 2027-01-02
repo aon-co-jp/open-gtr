@@ -1,4 +1,4 @@
-# Termux phone node: serve Qwen2.5 1.5B or 0.5B (Apache-2.0, fine for the public chat; 3B is non-commercial) and keep the VPS tunnel up.
+# Termux phone node: serve Qwen3.5 4B, or Qwen2.5 1.5B/0.5B if that is too slow (all Apache-2.0) and keep the VPS tunnel up.
 # Install once: sh phone.sh install   (host, port, key and known_hosts come from the earlier setup)
 g=$HOME/gtr
 if [ "${1:-}" = install ]; then
@@ -13,9 +13,9 @@ if [ "${1:-}" = install ]; then
 fi
 d=$HOME/storage/downloads/gtr
 termux-wake-lock
-model() { echo "Qwen2.5-$1-Instruct-Q4_K_M.gguf"; }
+model() { if [ "$1" = 4B ]; then echo "Qwen3.5-4B-Q4_K_M.gguf"; else echo "Qwen2.5-$1-Instruct-Q4_K_M.gguf"; fi; }
 gb=$(awk '/^MemTotal/{print int($2/1048576)}' /proc/meminfo)
-if [ "$gb" -ge 10 ]; then want="1.5B 0.5B"; elif [ "$gb" -ge 6 ]; then want="1.5B 0.5B"; else want="0.5B"; fi
+if [ "$gb" -ge 10 ]; then want="4B 1.5B 0.5B"; elif [ "$gb" -ge 6 ]; then want="1.5B 0.5B"; else want="0.5B"; fi
 have=""
 for s in $want; do m=$(model $s); if [ -s "$g/$m" ] || [ -s "$d/$m" ]; then have="$have $s"; fi; done
 set -- $have
@@ -24,7 +24,9 @@ start() {
   m=$(model "$1")
   [ -s "$g/$m" ] || { cp "$d/$m" "$g/$m.part" && mv "$g/$m.part" "$g/$m"; } || return 1
   pkill -f "llama-server.*8082"; sleep 1
-  nohup llama-server -m "$g/$m" --host 127.0.0.1 --port 8082 -t 4 -c 4096 > "$g/server.log" 2>&1 &
+  # Qwen3.5: no thinking, or the short public answers are used up before the reply.
+  kw='{}'; [ "$1" = 4B ] && kw='{"enable_thinking":false}'
+  nohup llama-server -m "$g/$m" --host 127.0.0.1 --port 8082 -t 4 -c 4096 --chat-template-kwargs "$kw" > "$g/server.log" 2>&1 &
   for i in $(seq 1 60); do curl -sf -m 3 http://127.0.0.1:8082/health >/dev/null && return 0; sleep 3; done
   return 1
 }
