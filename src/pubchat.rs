@@ -172,6 +172,8 @@ fn svg_of(text: &str) -> Option<&str> {
     text.get(from..to)
 }
 
+const BRIEF: &str = "Answer in the language of the user. Give the answer first, in at most three short sentences, unless the user asks for detail or for code.";
+
 /// What the model gets for one request, and how long its answer may be.
 fn prepare(mut messages: Vec<Value>, kind: &str) -> (Vec<Value>, u32) {
     let system = match kind {
@@ -184,6 +186,8 @@ fn prepare(mut messages: Vec<Value>, kind: &str) -> (Vec<Value>, u32) {
                     message["content"] = json!("[図 / drawing]");
                 }
             }
+            // Small devices write a few words a second, so a short answer arrives much sooner.
+            messages.insert(0, json!({ "role": "system", "content": BRIEF }));
             return (messages, 250);
         }
     };
@@ -389,7 +393,8 @@ mod tests {
         let (new, _) = prepare(history.clone(), "video");
         assert_eq!(new[1]["content"], "make it red");
         let (talk, short) = prepare(history, "");
-        assert_eq!(talk[0]["content"], "[図 / drawing]");
+        assert_eq!(talk[0]["role"], "system");
+        assert_eq!(talk[1]["content"], "[図 / drawing]");
         assert!(short <= 600);
     }
 }
