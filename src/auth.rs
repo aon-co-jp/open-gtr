@@ -19,7 +19,7 @@ struct Code {
 pub struct Auth {
     allowed: Vec<String>,
     codes: Mutex<HashMap<String, Code>>,
-    sessions: Mutex<HashMap<String, Instant>>,
+    sessions: Mutex<HashMap<String, (Instant, Duration)>>,
     /// Cookie name, so that the administrator session does not replace the user one.
     cookie: &'static str,
     /// Any address may ask for a code (the public chat).
@@ -60,8 +60,17 @@ impl Auth {
         cookie_header
             .split(';')
             .filter_map(|c| c.trim().strip_prefix(self.cookie)?.strip_prefix('='))
-            .find(|t| sessions.get(*t).is_some_and(|made| made.elapsed() < SESSION_LIFE))
+            .find(|t| sessions.get(*t).is_some_and(|made| (made.0.elapsed() < made.1)))
             .map(str::to_string)
+    }
+
+    /// Sets how long this session lasts, counted from now (`Duration::MAX`: no limit).
+    pub fn set_life(&self, token: &str, life: Duration) {
+        if let Ok(mut sessions) = self.sessions.lock() {
+            if let Some(session) = sessions.get_mut(token) {
+                *session = (Instant::now(), life);
+            }
+        }
     }
 
     pub fn logout(&self, token: &str) {
@@ -113,8 +122,8 @@ impl Auth {
         entry.tries = TRIES;
         let token: String = random::<32>().ok()?.iter().map(|b| format!("{b:02x}")).collect();
         let mut sessions = self.sessions.lock().ok()?;
-        sessions.retain(|_, made| made.elapsed() < SESSION_LIFE);
-        sessions.insert(token.clone(), Instant::now());
+        sessions.retain(|_, made| (made.0.elapsed() < made.1));
+        sessions.insert(token.clone(), (Instant::now(), SESSION_LIFE));
         Some(token)
     }
 
@@ -123,7 +132,7 @@ impl Auth {
         cookie_header
             .split(';')
             .filter_map(|c| c.trim().strip_prefix(self.cookie)?.strip_prefix('='))
-            .any(|t| sessions.get(t).is_some_and(|made| made.elapsed() < SESSION_LIFE))
+            .any(|t| sessions.get(t).is_some_and(|made| (made.0.elapsed() < made.1)))
     }
 }
 

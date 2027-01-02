@@ -9,11 +9,14 @@ use poem::{
     IntoResponse, Response,
 };
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-const LIFE: Duration = Duration::from_secs(30 * 60);
+/// How long a visitor stays logged in, and how long their messages are kept.
+const LIFE: Duration = Duration::from_secs(2 * 3600);
+/// The owner has no time limit; only the number of kept messages is capped.
+const OWNER_MESSAGES: usize = 500;
 const HOUR: Duration = Duration::from_secs(3600);
 const MAILS_PER_HOUR: usize = 30;
 const MAILS_PER_ADDRESS_HOUR: usize = 5;
@@ -39,7 +42,7 @@ pub struct Chat {
     /// Sender IP and time of every code mail in the last hour.
     mails: Mutex<Vec<(String, Instant)>>,
     /// Sessions of the addresses in `GTR_OWNER_EMAILS`, kept in memory only.
-    owners: Mutex<HashSet<String>>,
+    owners: Mutex<HashMap<String, String>>,
 }
 
 /// Is this address in the comma separated list?
@@ -65,36 +68,57 @@ impl Chat {
 
     fn purge(&self, life: Duration) {
         if let Ok(mut rooms) = self.rooms.lock() {
-            rooms.retain(|_, room| {
-                room.messages.retain(|m| m.at.elapsed() < life);
+            rooms.retain(|key, room| {
+                room.messages.retain(|m| key.starts_with("owner:") || m.at.elapsed() < life);
                 room.waiting || !room.messages.is_empty()
             });
         }
     }
 
+    /// The owner's conversation belongs to the address, so it is there after the next login too.
+    fn room(&self, token: &str) -> String {
+        let owner = self.owners.lock().ok().and_then(|o| o.get(token).map(|email| format!("owner:{email}")));
+        owner.unwrap_or_else(|| token.to_string())
+    }
+
+    fn login(&self, token: &str, email: &str, owners: &str) -> bool {
+        let owner = listed(email, owners);
+        if owner {
+            if let Ok(mut map) = self.owners.lock() {
+                map.insert(token.to_string(), email.trim().to_ascii_lowercase());
+            }
+        }
+        self.auth.set_life(token, if owner { Duration::MAX } else { LIFE });
+        owner
+    }
+
     fn history(&self, token: &str) -> Vec<Value> {
         self.purge(LIFE);
+        let key = self.room(token);
         let Ok(rooms) = self.rooms.lock() else { return Vec::new() };
-        rooms.get(token).map(|r| r.messages.iter().map(|m| json!({ "role": m.role, "content": m.text })).collect()).unwrap_or_default()
+        rooms.get(&key).map(|r| r.messages.iter().map(|m| json!({ "role": m.role, "content": m.text })).collect()).unwrap_or_default()
     }
 
     fn waiting(&self, token: &str) -> bool {
-        self.rooms.lock().is_ok_and(|rooms| rooms.get(token).is_some_and(|r| r.waiting))
+        let key = self.room(token);
+        self.rooms.lock().is_ok_and(|rooms| rooms.get(&key).is_some_and(|r| r.waiting))
     }
 
     /// Adds the question and returns what to send to the model.
     fn ask(&self, token: &str, text: &str) -> Result<Vec<Value>, &'static str> {
         self.purge(LIFE);
+        let key = self.room(token);
+        let keep = if key.starts_with("owner:") { OWNER_MESSAGES } else { MAX_MESSAGES };
         let mut rooms = self.rooms.lock().map_err(|_| "lock")?;
         if rooms.values().filter(|r| r.waiting).count() >= MAX_WAITING {
             return Err("混み合っています。少し待ってください。/ Busy, please wait a moment.");
         }
-        let room = rooms.entry(token.to_string()).or_default();
+        let room = rooms.entry(key).or_default();
         if room.waiting {
             return Err("前の回答を待ってください。/ Wait for the last answer.");
         }
         room.messages.push(Message { role: "user", text: text.to_string(), at: Instant::now() });
-        let extra = room.messages.len().saturating_sub(MAX_MESSAGES);
+        let extra = room.messages.len().saturating_sub(keep);
         room.messages.drain(..extra);
         room.waiting = true;
         let recent = room.messages.len().saturating_sub(5);
@@ -102,9 +126,10 @@ impl Chat {
     }
 
     fn answered(&self, token: &str, answer: Option<&str>) {
+        let key = self.room(token);
         let Ok(mut rooms) = self.rooms.lock() else { return };
         // A logout while waiting removed the room: the late answer is dropped.
-        let Some(room) = rooms.get_mut(token) else { return };
+        let Some(room) = rooms.get_mut(&key) else { return };
         room.waiting = false;
         if let Some(text) = answer {
             room.messages.push(Message { role: "assistant", text: text.to_string(), at: Instant::now() });
@@ -112,12 +137,13 @@ impl Chat {
     }
 
     fn forget(&self, token: &str) {
+        let key = self.room(token);
         self.auth.logout(token);
         if let Ok(mut owners) = self.owners.lock() {
             owners.remove(token);
         }
         if let Ok(mut rooms) = self.rooms.lock() {
-            rooms.remove(token);
+            rooms.remove(&key);
         }
     }
 }
@@ -235,12 +261,9 @@ pub async fn call(Path(method): Path<String>, headers: &HeaderMap, Data(chat): D
         }
         "Verify" => match chat.auth.verify(&field("email"), &field("code")) {
             Some(token) => {
-                if listed(&field("email"), &std::env::var("GTR_OWNER_EMAILS").unwrap_or_default()) {
-                    if let Ok(mut owners) = chat.owners.lock() {
-                        owners.insert(token.clone());
-                    }
-                }
-                let cookie = format!("{}={token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600", chat.auth.cookie_name());
+                let owner = chat.login(&token, &field("email"), &std::env::var("GTR_OWNER_EMAILS").unwrap_or_default());
+                let age = if owner { 400 * 24 * 3600 } else { LIFE.as_secs() };
+                let cookie = format!("{}={token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age={age}", chat.auth.cookie_name());
                 let mut response = out(StatusCode::OK, json!({}));
                 if let Ok(value) = cookie.parse() {
                     response.headers_mut().insert(header::SET_COOKIE, value);
@@ -255,7 +278,7 @@ pub async fn call(Path(method): Path<String>, headers: &HeaderMap, Data(chat): D
             };
             match method.as_str() {
                 "History" => {
-                    let owner = chat.owners.lock().is_ok_and(|o| o.contains(&token));
+                    let owner = chat.owners.lock().is_ok_and(|o| o.contains_key(&token));
                     out(StatusCode::OK, json!({ "items": chat.history(&token), "waiting": chat.waiting(&token), "owner": owner, "ai": if owner { crate::cloud::choices() } else { Vec::new() } }))
                 }
                 "Logout" => {
@@ -275,7 +298,7 @@ pub async fn call(Path(method): Path<String>, headers: &HeaderMap, Data(chat): D
                     // Answered in the background: a proxy would cut a long request. The page polls History.
                     let (worker, room) = (chat.clone(), token.clone());
                     let (model, effort) = (field("model"), field("effort"));
-                    let owner = chat.owners.lock().is_ok_and(|o| o.contains(&token));
+                    let owner = chat.owners.lock().is_ok_and(|o| o.contains_key(&token));
                     tokio::task::spawn_blocking(move || {
                         let answer = answer_with(messages, owner, &model, &effort);
                         worker.answered(&room, Some(answer.as_deref().unwrap_or("AI に接続できません。/ The AI is not available.")));
@@ -301,6 +324,21 @@ mod tests {
         assert!(chat.history("b").is_empty());
         chat.purge(Duration::ZERO);
         assert!(chat.history("a").is_empty());
+    }
+
+    #[test]
+    fn the_owner_keeps_the_conversation_and_visitors_do_not() {
+        let chat = Chat::new();
+        assert!(chat.login("a", "Me@example.com", "me@example.com"));
+        assert!(!chat.login("v", "other@example.com", "me@example.com"));
+        chat.ask("a", "q").unwrap();
+        chat.answered("a", None);
+        chat.ask("v", "q").unwrap();
+        chat.answered("v", None);
+        chat.purge(Duration::ZERO);
+        assert!(chat.login("b", "me@example.com", "me@example.com"));
+        assert_eq!(chat.history("b").len(), 1);
+        assert!(chat.history("v").is_empty());
     }
 
     #[test]
